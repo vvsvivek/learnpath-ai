@@ -104,7 +104,7 @@ public class ChatController {
 
             return ResponseEntity.ok(session);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to create chat session."));
         }
     }
 
@@ -193,7 +193,7 @@ public class ChatController {
             chatSessionRepository.save(session);
             return ResponseEntity.ok(Collections.singletonMap("message", "Session status updated to " + effectiveStatus.trim().toUpperCase()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to update chat session status."));
         }
     }
 
@@ -213,7 +213,7 @@ public class ChatController {
             Map<String, Object> status = aiAssistantService.getAiEngineStatus();
             return ResponseEntity.ok(status);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to retrieve AI engine status."));
         }
     }
 
@@ -241,7 +241,7 @@ public class ChatController {
             Map<String, Object> dashboard = aiAssistantService.getAdminUsageDashboard();
             return ResponseEntity.ok(dashboard);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load AI usage metrics."));
         }
     }
 
@@ -275,7 +275,7 @@ public class ChatController {
             chatSessionRepository.save(session);
             return ResponseEntity.ok(Collections.singletonMap("message", "Session successfully deleted."));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to delete chat session."));
         }
     }
 
@@ -340,8 +340,7 @@ public class ChatController {
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "AI error: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "AI chat service failed to process your request."));
         }
     }
 }

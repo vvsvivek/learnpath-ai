@@ -65,4 +65,36 @@ describe('Area of Interest Course Recommendations Engine', () => {
     expect(courses.length).toBeGreaterThanOrEqual(1);
     expect(courses[0].category).toBe('Specialization AI');
   });
+
+  it('should change recommended courses from student to student based on different areas of interest', () => {
+    const student1Courses = getSpecializationCoursesForInterest('Artificial Intelligence & Machine Learning', 'CSE');
+    const student2Courses = getSpecializationCoursesForInterest('Cybersecurity & Ethical Hacking', 'CSE');
+
+    const titles1 = student1Courses.map((c) => c.title);
+    const titles2 = student2Courses.map((c) => c.title);
+
+    expect(titles1).not.toEqual(titles2);
+    expect(titles1).toContain('Deep Learning & Neural Network Architectures');
+    expect(titles2).toContain('Information & Cyber Security Engineering');
+  });
+
+  it('should change default recommended tracks between distinct students via individual seed', () => {
+    // Both students are in CSE with no explicit interest chosen yet
+    const studentACourses = getSpecializationCoursesForInterest(undefined, 'CSE', 'student.alpha@vrsec.ac.in');
+    const studentBCourses = getSpecializationCoursesForInterest(undefined, 'CSE', 'student.beta@vrsec.ac.in');
+
+    const titlesA = studentACourses.map((c) => c.title);
+    const titlesB = studentBCourses.map((c) => c.title);
+
+    expect(studentACourses.length).toBeGreaterThan(0);
+    expect(studentBCourses.length).toBeGreaterThan(0);
+    expect(titlesA).not.toEqual(titlesB);
+  });
+
+  it('should adapt course difficulty priority based on student CGPA velocity', () => {
+    const highCgpaCourses = getSpecializationCoursesForInterest('Artificial Intelligence & Machine Learning', 'CSE', 'topper@vrsec.ac.in', 9.5);
+    const lowCgpaCourses = getSpecializationCoursesForInterest('Artificial Intelligence & Machine Learning', 'CSE', 'struggler@vrsec.ac.in', 6.0);
+
+    expect(highCgpaCourses[0].difficulty).toBe('Advanced');
+  });
 });

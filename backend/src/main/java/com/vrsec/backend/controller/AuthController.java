@@ -40,8 +40,7 @@ public class AuthController {
         } catch (EmailDeliveryException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to dispatch verification code: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to dispatch verification code."));
         }
     }
 
@@ -60,8 +59,7 @@ public class AuthController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Verification failed: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Verification failed."));
         }
     }
 
@@ -75,7 +73,7 @@ public class AuthController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(401).body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Login error: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Login failed."));
         }
     }
 
@@ -91,37 +89,66 @@ public class AuthController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Google login failed: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Google authentication failed."));
         }
     }
 
+    /**
+     * Strictly requires a valid Bearer JWT. Identity is derived ONLY from JWT subject claim.
+     * Never accepts unauthenticated email query parameters.
+     */
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader,
-                                            @RequestParam(value = "email", required = false) String emailParam) {
+    public ResponseEntity<?> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader) {
         try {
-            String email = null;
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                String token = authHeader.substring(7);
-                Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
-                if (claims != null && claims.containsKey("sub")) {
-                    email = (String) claims.get("sub");
-                }
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Collections.singletonMap("error", "Authentication required."));
             }
-            if (email == null && emailParam != null) {
-                email = emailParam.trim().toLowerCase();
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Collections.singletonMap("error", "Invalid or expired authentication token."));
             }
-
-            if (email == null) {
-                return ResponseEntity.status(401).body(Collections.singletonMap("error", "Authentication required."));
-            }
+            String email = claims.get("sub").toString().trim().toLowerCase();
 
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
             return ResponseEntity.ok(authService.sanitizeUser(user));
-        } catch (Exception e) {
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.status(404).body(Collections.singletonMap("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load profile."));
+        }
+    }
+
+    /**
+     * Authenticated password update endpoint using salted PBKDF2-HMAC-SHA256.
+     */
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody Map<String, String> request) {
+        try {
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Collections.singletonMap("error", "Authentication required."));
+            }
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Collections.singletonMap("error", "Invalid or expired authentication token."));
+            }
+            String email = claims.get("sub").toString().trim().toLowerCase();
+            String newPassword = request != null ? request.get("newPassword") : null;
+            authService.changePassword(email, newPassword);
+            return ResponseEntity.ok(Map.of("success", true, "message", "Password updated securely."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to update password."));
         }
     }
 }

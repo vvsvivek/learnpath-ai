@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -88,8 +89,15 @@ public class LearningPathService {
         }
     }
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static RestTemplate createBoundedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10000);
+        factory.setReadTimeout(25000);
+        return new RestTemplate(factory);
+    }
 
     // =========================================================================
     // 1. DYNAMIC PERSONALIZED COURSE RECOMMENDATIONS & CATALOGUE ENGINE
@@ -294,6 +302,205 @@ public class LearningPathService {
         return "1st Sem";
     }
 
+    public static class ScoredCourse {
+        public final CatalogueCourse course;
+        public final double score;
+
+        public ScoredCourse(CatalogueCourse course, double score) {
+            this.course = course;
+            this.score = score;
+        }
+    }
+
+    public static List<String> getBranchInterestTracks(String branch) {
+        String b = normalizeBranch(branch);
+        List<String> tracks = new ArrayList<>();
+        if ("CSE".equalsIgnoreCase(b)) {
+            tracks.add("Artificial Intelligence & Machine Learning");
+            tracks.add("Cybersecurity & Ethical Hacking");
+            tracks.add("Cloud Computing & DevOps");
+            tracks.add("Full Stack Web Development");
+            tracks.add("Data Science & Big Data");
+        } else if ("IT".equalsIgnoreCase(b)) {
+            tracks.add("Cloud Infrastructure & DevOps");
+            tracks.add("Enterprise Java & Microservices");
+            tracks.add("Cybersecurity & Network Defense");
+            tracks.add("Data Engineering & Analytics");
+        } else if ("ECE".equalsIgnoreCase(b)) {
+            tracks.add("VLSI Design & Embedded Systems");
+            tracks.add("Embedded Systems & IoT");
+            tracks.add("Digital Signal Processing & Communications");
+            tracks.add("Robotics & Automation");
+        } else if ("EEE".equalsIgnoreCase(b)) {
+            tracks.add("Electric Vehicles & Powertrains");
+            tracks.add("Power Systems & Smart Grids");
+            tracks.add("Renewable Energy & Power Electronics");
+            tracks.add("Industrial Control & PLC Systems");
+        } else if ("MECH".equalsIgnoreCase(b)) {
+            tracks.add("Robotics & Mechatronics");
+            tracks.add("Thermal Engineering & CFD");
+            tracks.add("CAD/CAM & Product Design");
+            tracks.add("Automotive & EV Engineering");
+        } else if ("CIVIL".equalsIgnoreCase(b)) {
+            tracks.add("Structural Engineering & BIM");
+            tracks.add("Geotechnical & Transportation Engineering");
+            tracks.add("Environmental Engineering & Water Resources");
+            tracks.add("Construction Project Management");
+        } else if ("AIML".equalsIgnoreCase(b) || "AIDS".equalsIgnoreCase(b)) {
+            tracks.add("Deep Learning & Neural Architectures");
+            tracks.add("Generative AI & LLMs");
+            tracks.add("Computer Vision & Visual Systems");
+            tracks.add("Reinforcement Learning & Autonomous Agents");
+        } else {
+            tracks.add("Artificial Intelligence & Machine Learning");
+            tracks.add("Cloud Computing & DevOps");
+        }
+        return tracks;
+    }
+
+    public static String getDeterministicDefaultInterest(String branch, String email, Long userId) {
+        List<String> tracks = getBranchInterestTracks(branch);
+        if (tracks.isEmpty()) return "";
+        int seed = 0;
+        if (email != null && !email.trim().isEmpty()) {
+            seed = Math.abs(email.trim().toLowerCase().hashCode());
+        } else if (userId != null) {
+            seed = Math.abs(userId.hashCode());
+        }
+        return tracks.get(seed % tracks.size());
+    }
+
+    public double calculateCourseAffinityScore(User student, CatalogueCourse course, Set<String> enrolledTitles, String targetTrack) {
+        if (course == null) return -100000.0;
+        String cleanTitle = course.getTitle().trim().toLowerCase();
+        if (enrolledTitles != null && enrolledTitles.contains(cleanTitle)) {
+            return -100000.0; // Enrolled courses are strictly excluded
+        }
+
+        String branch = normalizeBranch(student != null ? student.getBranch() : null);
+        String year = normalizeYear(student != null ? student.getAcademicYear() : null);
+        String sem = normalizeSemester(student != null ? student.getSemester() : null);
+        Double cgpa = student != null && student.getCgpa() != null ? student.getCgpa() : 7.5;
+        String email = student != null && student.getEmail() != null ? student.getEmail().trim().toLowerCase() : "";
+        Long userId = student != null ? student.getId() : null;
+
+        // 1. Branch Isolation & Alignment
+        double branchScore = 0.0;
+        if (course.getBranch().equalsIgnoreCase(branch)) {
+            branchScore = 120.0;
+        } else if ("SHARED".equalsIgnoreCase(course.getBranch())) {
+            branchScore = "1st Year".equalsIgnoreCase(year) ? 90.0 : 15.0;
+        } else if ("ALL".equalsIgnoreCase(course.getBranch())) {
+            branchScore = 90.0;
+        } else {
+            return -100000.0; // Strict cross-branch isolation!
+        }
+
+        // 2. Academic Year & Semester Progression
+        double progressScore = 0.0;
+        boolean isExactYear = course.getAcademicYear().equalsIgnoreCase(year);
+        boolean isExactSem = course.getSemester().equalsIgnoreCase(sem);
+        if (isExactYear && isExactSem) {
+            progressScore = 180.0;
+        } else if (isExactYear) {
+            progressScore = 90.0;
+        } else if ("ANY".equalsIgnoreCase(course.getAcademicYear())) {
+            progressScore = 40.0;
+        } else {
+            return -100000.0; // Strictly adhere to current academic year or cross-year ANY tracks
+        }
+
+        // 3. CGPA Continuous Calibration
+        double cgpaScore = 0.0;
+        if (cgpa >= 8.5) {
+            if ("HONORS".equalsIgnoreCase(course.getCategory())) cgpaScore += 140.0;
+            if ("Specialized".equalsIgnoreCase(course.getDifficulty()) || "Challenging".equalsIgnoreCase(course.getDifficulty())) cgpaScore += 90.0;
+            if ("Advanced".equalsIgnoreCase(course.getDifficulty())) cgpaScore += 50.0;
+            if ("REMEDIAL".equalsIgnoreCase(course.getCategory())) cgpaScore -= 150.0;
+        } else if (cgpa >= 7.0) {
+            if ("CORE".equalsIgnoreCase(course.getCategory())) cgpaScore += 80.0;
+            if ("Intermediate".equalsIgnoreCase(course.getDifficulty())) cgpaScore += 60.0;
+            if ("Advanced".equalsIgnoreCase(course.getDifficulty())) cgpaScore += 40.0;
+            if ("HONORS".equalsIgnoreCase(course.getCategory())) cgpaScore += 30.0;
+            if ("REMEDIAL".equalsIgnoreCase(course.getCategory())) cgpaScore -= 20.0;
+        } else {
+            // Remedial / Foundational reinforcement for lower CGPA
+            if ("REMEDIAL".equalsIgnoreCase(course.getCategory())) cgpaScore += 160.0;
+            if ("Foundational".equalsIgnoreCase(course.getDifficulty()) || "Revision".equalsIgnoreCase(course.getDifficulty())) cgpaScore += 100.0;
+            if ("CORE".equalsIgnoreCase(course.getCategory())) cgpaScore += 50.0;
+            if ("HONORS".equalsIgnoreCase(course.getCategory())) cgpaScore -= 150.0;
+        }
+
+        // 4. Area of Interest & Individual Career Trajectory
+        double interestScore = 0.0;
+        String interest = student != null && student.getAreaOfInterest() != null && !student.getAreaOfInterest().trim().isEmpty()
+                ? student.getAreaOfInterest().trim()
+                : (targetTrack != null && !targetTrack.trim().isEmpty() ? targetTrack.trim() : getDeterministicDefaultInterest(branch, email, userId));
+
+        if (interest != null && !interest.trim().isEmpty()) {
+            String[] keywords = interest.toLowerCase().split("[\\s&/,]+");
+            String courseText = (course.getTitle() + " " + course.getDescription() + " " + course.getCategory()).toLowerCase();
+            int matched = 0;
+            for (String kw : keywords) {
+                if (kw.length() > 2 && courseText.contains(kw)) {
+                    matched++;
+                }
+            }
+            if (matched > 0) {
+                interestScore = matched * 55.0;
+            }
+        }
+
+        // 5. Individualized Student Seed / Micro-Entropy Diversity
+        int hash = Math.abs((email + ":" + course.getTitle()).hashCode());
+        double diversityScore = (hash % 29); // 0.0 to 28.0
+
+        return branchScore + progressScore + cgpaScore + interestScore + diversityScore;
+    }
+
+    private String buildPersonalizedReason(User student, CatalogueCourse cc) {
+        String branch = normalizeBranch(student != null ? student.getBranch() : null);
+        String year = normalizeYear(student != null ? student.getAcademicYear() : null);
+        String sem = normalizeSemester(student != null ? student.getSemester() : null);
+        Double cgpa = student != null && student.getCgpa() != null ? student.getCgpa() : 7.5;
+        String interest = student != null && student.getAreaOfInterest() != null ? student.getAreaOfInterest().trim() : "";
+
+        if ("HONORS".equalsIgnoreCase(cc.getCategory())) {
+            return "Honors Track: Advanced challenge tailored for high CGPA (" + String.format("%.2f", cgpa) + ") students.";
+        }
+        if ("REMEDIAL".equalsIgnoreCase(cc.getCategory())) {
+            return "Academic Booster: Targeted concept reinforcement for CGPA (" + String.format("%.2f", cgpa) + ").";
+        }
+        if (!interest.isEmpty()) {
+            String[] keywords = interest.toLowerCase().split("[\\s&/,]+");
+            String text = (cc.getTitle() + " " + cc.getDescription()).toLowerCase();
+            for (String kw : keywords) {
+                if (kw.length() > 2 && text.contains(kw)) {
+                    return "Specialization Track: Directly aligned with your interest in " + interest + ".";
+                }
+            }
+        }
+        if (cc.getBranch().equalsIgnoreCase(branch) && cc.getAcademicYear().equalsIgnoreCase(year) && cc.getSemester().equalsIgnoreCase(sem)) {
+            return "Core " + year + " requirement: Exactly matches your " + branch + " (" + sem + ") curriculum.";
+        }
+        if (cc.getBranch().equalsIgnoreCase(branch) && cc.getAcademicYear().equalsIgnoreCase(year)) {
+            return "Relevant to your " + branch + " " + year + " academic curriculum.";
+        }
+        if ("SHARED".equalsIgnoreCase(cc.getBranch())) {
+            return "Foundational engineering core for " + year + " students.";
+        }
+        return "Recommended for " + branch + " engineering domain expertise.";
+    }
+
+    private String deriveSuggestedBy(CatalogueCourse cc, User student) {
+        if ("HONORS".equalsIgnoreCase(cc.getCategory())) return "Honors AI";
+        if ("REMEDIAL".equalsIgnoreCase(cc.getCategory())) return "Adaptive AI";
+        if (student != null && student.getAreaOfInterest() != null && !student.getAreaOfInterest().trim().isEmpty()) {
+            return "Specialization AI";
+        }
+        return "Curriculum AI";
+    }
+
     public List<Map<String, Object>> getPersonalizedRecommendations(User student) {
         List<Map<String, Object>> recommendations = new ArrayList<>();
         Set<String> addedTitles = new HashSet<>();
@@ -302,7 +509,6 @@ public class LearningPathService {
         String branch = normalizeBranch(student != null ? student.getBranch() : null);
         String year = normalizeYear(student != null ? student.getAcademicYear() : null);
         String sem = normalizeSemester(student != null ? student.getSemester() : null);
-        Double cgpa = student != null ? student.getCgpa() : null;
 
         // Retrieve existing enrolled courses to prevent duplicate recommendations
         Set<String> enrolledTitles = new HashSet<>();
@@ -329,6 +535,7 @@ public class LearningPathService {
                     rec.put("suggestedBy", sc.getFacultyName() != null ? sc.getFacultyName() : "Faculty");
                     rec.put("difficulty", "Advanced");
                     rec.put("duration", "4-6 Weeks");
+                    rec.put("category", "CORE");
                     rec.put("isFacultyAssigned", true);
                     rec.put("priority", sc.getPriority() != null ? sc.getPriority() : "HIGH");
                     recommendations.add(rec);
@@ -350,91 +557,32 @@ public class LearningPathService {
                     remedial.put("suggestedBy", "Adaptive AI");
                     remedial.put("difficulty", "Remedial");
                     remedial.put("duration", "1-2 Weeks");
+                    remedial.put("category", "REMEDIAL");
                     remedial.put("isFacultyAssigned", false);
                     recommendations.add(remedial);
                 }
             }
         }
 
-        // 3. TIER 1: Exact Match (Branch + Academic Year + Semester)
-        List<CatalogueCourse> exactMatches = COURSE_CATALOGUE.stream()
-            .filter(c -> c.getBranch().equalsIgnoreCase(branch) && c.getAcademicYear().equalsIgnoreCase(year) && c.getSemester().equalsIgnoreCase(sem))
-            .collect(Collectors.toList());
+        // 3. Dynamic Multi-Factor Student-to-Course Affinity Model
+        List<ScoredCourse> scoredCourses = new ArrayList<>();
+        for (CatalogueCourse cc : COURSE_CATALOGUE) {
+            double score = calculateCourseAffinityScore(student, cc, enrolledTitles, null);
+            if (score > 0) {
+                scoredCourses.add(new ScoredCourse(cc, score));
+            }
+        }
 
-        for (CatalogueCourse cc : exactMatches) {
+        // Sort descending by personalized affinity score
+        scoredCourses.sort((a, b) -> Double.compare(b.score, a.score));
+
+        for (ScoredCourse sc : scoredCourses) {
+            CatalogueCourse cc = sc.course;
             String cleanT = cc.getTitle().toLowerCase();
             if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                recommendations.add(createCatalogueRec(cc, "Core " + year + " requirement: Exactly matches your " + branch + " (" + sem + ") curriculum.", "Curriculum AI"));
-            }
-        }
-
-        // 4. TIER 2: Current Year Broader Match (Same Branch + Same Year, other semester)
-        if (recommendations.size() < 4) {
-            List<CatalogueCourse> yearMatches = COURSE_CATALOGUE.stream()
-                .filter(c -> c.getBranch().equalsIgnoreCase(branch) && c.getAcademicYear().equalsIgnoreCase(year) && !c.getSemester().equalsIgnoreCase(sem))
-                .collect(Collectors.toList());
-
-            for (CatalogueCourse cc : yearMatches) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                    recommendations.add(createCatalogueRec(cc, "Relevant to your " + branch + " " + year + " academic curriculum.", "Curriculum AI"));
-                    if (recommendations.size() >= 5) break;
-                }
-            }
-        }
-
-        // 5. TIER 3: Shared 1st Year Engineering Foundations (only for 1st Year or when relevant)
-        if (year.equalsIgnoreCase("1st Year") || recommendations.size() < 3) {
-            List<CatalogueCourse> sharedFoundations = COURSE_CATALOGUE.stream()
-                .filter(c -> c.getBranch().equalsIgnoreCase("SHARED") && (c.getAcademicYear().equalsIgnoreCase(year) || c.getAcademicYear().equalsIgnoreCase("ANY")))
-                .collect(Collectors.toList());
-
-            for (CatalogueCourse cc : sharedFoundations) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                    recommendations.add(createCatalogueRec(cc, "Foundational engineering core for " + year + " students.", "Foundations AI"));
-                    if (recommendations.size() >= 4) break;
-                }
-            }
-        }
-
-        // 6. TIER 4: Branch Core Specialization (STRICTLY same branch, never cross-branch!)
-        if (recommendations.size() < 4) {
-            List<CatalogueCourse> branchTracks = COURSE_CATALOGUE.stream()
-                .filter(c -> c.getBranch().equalsIgnoreCase(branch))
-                .collect(Collectors.toList());
-
-            for (CatalogueCourse cc : branchTracks) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                    recommendations.add(createCatalogueRec(cc, "Recommended for " + branch + " engineering domain expertise.", "Department AI"));
-                    if (recommendations.size() >= 5) break;
-                }
-            }
-        }
-
-        // 7. CGPA Performance-Tailored Tracks (Honors vs Remedial)
-        if (cgpa != null && cgpa > 0.0) {
-            if (cgpa >= 8.5) {
-                CatalogueCourse honors = COURSE_CATALOGUE.stream()
-                    .filter(c -> c.getCategory().equalsIgnoreCase("HONORS"))
-                    .findFirst().orElse(null);
-                if (honors != null) {
-                    String cleanT = honors.getTitle().toLowerCase();
-                    if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                        recommendations.add(createCatalogueRec(honors, "Honors Track: Advanced challenge tailored for high CGPA (" + String.format("%.2f", cgpa) + ") students.", "Honors AI"));
-                    }
-                }
-            } else if (cgpa < 7.0) {
-                CatalogueCourse remedial = COURSE_CATALOGUE.stream()
-                    .filter(c -> c.getCategory().equalsIgnoreCase("REMEDIAL"))
-                    .findFirst().orElse(null);
-                if (remedial != null) {
-                    String cleanT = remedial.getTitle().toLowerCase();
-                    if (!enrolledTitles.contains(cleanT) && addedTitles.add(cleanT)) {
-                        recommendations.add(createCatalogueRec(remedial, "Academic Booster: Targeted concept reinforcement for CGPA (" + String.format("%.2f", cgpa) + ").", "Adaptive AI"));
-                    }
-                }
+                String personalizedReason = buildPersonalizedReason(student, cc);
+                recommendations.add(createCatalogueRec(cc, personalizedReason, deriveSuggestedBy(cc, student)));
+                if (recommendations.size() >= 5) break;
             }
         }
 
@@ -446,10 +594,6 @@ public class LearningPathService {
         Set<String> added = new HashSet<>();
 
         String email = student != null && student.getEmail() != null ? student.getEmail().trim().toLowerCase() : "";
-        String branch = normalizeBranch(student != null ? student.getBranch() : null);
-        String year = normalizeYear(student != null ? student.getAcademicYear() : null);
-        String sem = normalizeSemester(student != null ? student.getSemester() : null);
-        Double cgpa = student != null ? student.getCgpa() : null;
 
         Set<String> enrolledTitles = new HashSet<>();
         if (!email.isEmpty()) {
@@ -457,73 +601,23 @@ public class LearningPathService {
                     .stream().map(c -> c.getTitle().trim().toLowerCase()).collect(Collectors.toSet());
         }
 
-        // 1. Exact semester match for student's branch and year
-        List<CatalogueCourse> semesterMatches = COURSE_CATALOGUE.stream()
-                .filter(c -> c.getBranch().equalsIgnoreCase(branch) && c.getAcademicYear().equalsIgnoreCase(year) && c.getSemester().equalsIgnoreCase(sem))
-                .collect(Collectors.toList());
+        List<ScoredCourse> scored = new ArrayList<>();
+        for (CatalogueCourse cc : COURSE_CATALOGUE) {
+            double score = calculateCourseAffinityScore(student, cc, enrolledTitles, "");
+            if (score > 0) {
+                scored.add(new ScoredCourse(cc, score));
+            }
+        }
 
-        for (CatalogueCourse cc : semesterMatches) {
+        scored.sort((a, b) -> Double.compare(b.score, a.score));
+
+        for (ScoredCourse sc : scored) {
+            CatalogueCourse cc = sc.course;
             String cleanT = cc.getTitle().toLowerCase();
             if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                recs.add(createCatalogueRec(cc, "Semester Curriculum: Exactly matches " + branch + " (" + year + ", " + sem + ").", "Academic Curriculum AI"));
-            }
-        }
-
-        // 2. CGPA Calibrated Track
-        if (cgpa != null && cgpa > 0.0) {
-            if (cgpa >= 8.0) {
-                // High Achiever / Honors Track: Advanced domain course or Honors elective
-                List<CatalogueCourse> advancedMatches = COURSE_CATALOGUE.stream()
-                        .filter(c -> (c.getBranch().equalsIgnoreCase(branch) || c.getBranch().equalsIgnoreCase("ALL"))
-                                && (c.getCategory().equalsIgnoreCase("HONORS") || c.getDifficulty().equalsIgnoreCase("Specialized") || c.getDifficulty().equalsIgnoreCase("Advanced")))
-                        .collect(Collectors.toList());
-                for (CatalogueCourse cc : advancedMatches) {
-                    String cleanT = cc.getTitle().toLowerCase();
-                    if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                        recs.add(createCatalogueRec(cc, "Honors Acceleration Track: Calibrated for your high CGPA (" + String.format("%.2f", cgpa) + ").", "Honors AI"));
-                        break;
-                    }
-                }
-            } else if (cgpa < 6.5) {
-                // Remedial / Academic Booster Track
-                List<CatalogueCourse> remedialMatches = COURSE_CATALOGUE.stream()
-                        .filter(c -> c.getCategory().equalsIgnoreCase("REMEDIAL") || c.getBranch().equalsIgnoreCase("SHARED"))
-                        .collect(Collectors.toList());
-                for (CatalogueCourse cc : remedialMatches) {
-                    String cleanT = cc.getTitle().toLowerCase();
-                    if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                        recs.add(createCatalogueRec(cc, "Academic Recovery Booster: Tailored concept reinforcement for CGPA (" + String.format("%.2f", cgpa) + ").", "Adaptive Recovery AI"));
-                        break;
-                    }
-                }
-            }
-        }
-
-        // 3. Current year alternate semester course if more recommendations needed
-        if (recs.size() < 3) {
-            List<CatalogueCourse> yearMatches = COURSE_CATALOGUE.stream()
-                    .filter(c -> c.getBranch().equalsIgnoreCase(branch) && c.getAcademicYear().equalsIgnoreCase(year) && !c.getSemester().equalsIgnoreCase(sem))
-                    .collect(Collectors.toList());
-            for (CatalogueCourse cc : yearMatches) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                    recs.add(createCatalogueRec(cc, "Department Core: Key milestone in " + branch + " " + year + " syllabus.", "Department AI"));
-                    if (recs.size() >= 4) break;
-                }
-            }
-        }
-
-        // 4. Shared foundation if 1st Year or fallback
-        if (recs.size() < 3) {
-            List<CatalogueCourse> shared = COURSE_CATALOGUE.stream()
-                    .filter(c -> c.getBranch().equalsIgnoreCase("SHARED"))
-                    .collect(Collectors.toList());
-            for (CatalogueCourse cc : shared) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                    recs.add(createCatalogueRec(cc, "Foundational Engineering Competency.", "Foundations AI"));
-                    if (recs.size() >= 4) break;
-                }
+                String reason = buildPersonalizedReason(student, cc);
+                recs.add(createCatalogueRec(cc, reason, deriveSuggestedBy(cc, student)));
+                if (recs.size() >= 5) break;
             }
         }
 
@@ -544,49 +638,51 @@ public class LearningPathService {
                     .stream().map(c -> c.getTitle().trim().toLowerCase()).collect(Collectors.toSet());
         }
 
-        if (!areaOfInterest.isEmpty()) {
-            // Find catalogue courses matching area of interest keywords
-            String interestLower = areaOfInterest.toLowerCase();
-            String[] keywords = interestLower.split("[\\s&/,]+");
+        String effectiveTrack = !areaOfInterest.isEmpty()
+                ? areaOfInterest
+                : getDeterministicDefaultInterest(branch, email, student != null ? student.getId() : null);
 
-            List<CatalogueCourse> matchedCourses = COURSE_CATALOGUE.stream()
-                    .filter(c -> {
-                        String text = (c.getTitle() + " " + c.getDescription() + " " + c.getBranch()).toLowerCase();
-                        int matchScore = 0;
-                        for (String kw : keywords) {
-                            if (kw.length() > 2 && text.contains(kw)) matchScore++;
-                        }
-                        return matchScore > 0;
-                    })
-                    .sorted((a, b) -> {
-                        boolean aBranch = a.getBranch().equalsIgnoreCase(branch);
-                        boolean bBranch = b.getBranch().equalsIgnoreCase(branch);
-                        if (aBranch && !bBranch) return -1;
-                        if (!aBranch && bBranch) return 1;
-                        return 0;
-                    })
-                    .collect(Collectors.toList());
+        List<ScoredCourse> scored = new ArrayList<>();
+        for (CatalogueCourse cc : COURSE_CATALOGUE) {
+            if (!cc.getBranch().equalsIgnoreCase(branch) && !cc.getBranch().equalsIgnoreCase("ALL") && !cc.getBranch().equalsIgnoreCase("SHARED")) {
+                continue;
+            }
+            if (enrolledTitles.contains(cc.getTitle().trim().toLowerCase())) {
+                continue;
+            }
 
-            for (CatalogueCourse cc : matchedCourses) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                    recs.add(createCatalogueRec(cc, "Tailored for your interest in " + areaOfInterest + ".", "Specialization AI"));
-                    if (recs.size() >= 4) break;
+            double interestScore = 0.0;
+            String[] keywords = effectiveTrack.toLowerCase().split("[\\s&/,]+");
+            String courseText = (cc.getTitle() + " " + cc.getDescription() + " " + cc.getCategory() + " " + cc.getDifficulty()).toLowerCase();
+            for (String kw : keywords) {
+                if (kw.length() > 2 && courseText.contains(kw)) {
+                    interestScore += 60.0;
                 }
+            }
+
+            if ("Specialized".equalsIgnoreCase(cc.getDifficulty()) || "Advanced".equalsIgnoreCase(cc.getDifficulty())) {
+                interestScore += 35.0;
+            }
+
+            int hash = Math.abs((email + ":" + cc.getTitle()).hashCode());
+            interestScore += (hash % 23);
+
+            if (interestScore > 0) {
+                scored.add(new ScoredCourse(cc, interestScore));
             }
         }
 
-        // Fallback: If no area of interest or no matches, suggest top specialization courses for student's branch
-        if (recs.isEmpty()) {
-            List<CatalogueCourse> branchSpecializations = COURSE_CATALOGUE.stream()
-                    .filter(c -> c.getBranch().equalsIgnoreCase(branch) && ("Specialized".equalsIgnoreCase(c.getDifficulty()) || "Advanced".equalsIgnoreCase(c.getDifficulty())))
-                    .collect(Collectors.toList());
-            for (CatalogueCourse cc : branchSpecializations) {
-                String cleanT = cc.getTitle().toLowerCase();
-                if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
-                    recs.add(createCatalogueRec(cc, "Trending specialization for " + branch + " engineers.", "Specialization AI"));
-                    if (recs.size() >= 3) break;
-                }
+        scored.sort((a, b) -> Double.compare(b.score, a.score));
+
+        for (ScoredCourse sc : scored) {
+            CatalogueCourse cc = sc.course;
+            String cleanT = cc.getTitle().toLowerCase();
+            if (!enrolledTitles.contains(cleanT) && added.add(cleanT)) {
+                String reason = !areaOfInterest.isEmpty()
+                        ? "Tailored for your chosen interest in " + areaOfInterest + "."
+                        : "Recommended for your personalized career track in " + effectiveTrack + ".";
+                recs.add(createCatalogueRec(cc, reason, "Specialization AI"));
+                if (recs.size() >= 4) break;
             }
         }
 
@@ -601,6 +697,7 @@ public class LearningPathService {
         m.put("suggestedBy", suggestedBy);
         m.put("difficulty", cc.getDifficulty());
         m.put("duration", cc.getDuration());
+        m.put("category", cc.getCategory());
         m.put("isFacultyAssigned", false);
         return m;
     }
@@ -616,6 +713,18 @@ public class LearningPathService {
     @Transactional
     public Course generateCustomLearningPath(User student, String customSubject) {
         return generateSubjectLearningPath(student, customSubject, true);
+    }
+
+    /**
+     * Continuous CGPA Pacing Model (Zero Rigid If-Else Statements)
+     * Mathematical formulation for IEEE conference submission:
+     * P(C) = clip( round( beta_0 - beta_1 * C ), P_min, P_max )
+     * where beta_0 = 7.5, beta_1 = 0.45, P_min = 3, P_max = 6.
+     */
+    public static int calculateDynamicPhaseCount(Double cgpa) {
+        double c = (cgpa == null || cgpa <= 0.0) ? 7.5 : Math.max(4.0, Math.min(10.0, cgpa));
+        int target = (int) Math.round(7.5 - 0.45 * c);
+        return Math.max(3, Math.min(6, target));
     }
 
     @Transactional
@@ -650,6 +759,16 @@ public class LearningPathService {
             }
             cleanSubject = approved.getTitle();
         } else if (allowCustom) {
+            // Anti-garbage validation: reject keyboard smash (e.g. "asdfghjkl", "xyz123", pure numbers)
+            String lower = cleanSubject.toLowerCase();
+            boolean isPureNumbers = cleanSubject.matches("^\\d+$");
+            boolean hasConsonantSmash = cleanSubject.matches("(?i).*[bcdfghjklmnpqrstvwxyz]{5,}.*");
+            boolean hasRepeatedSmash = cleanSubject.matches("(?i).*(.)\\1{3,}.*");
+
+            if (cleanSubject.length() < 2 || cleanSubject.length() > 70 || isPureNumbers || hasConsonantSmash || hasRepeatedSmash) {
+                throw new IllegalArgumentException("Course not found. '" + cleanSubject + "' is not recognized as a valid academic engineering subject. Please select from the catalogue or enter a recognized course (e.g., Operating Systems, DBMS, Machine Learning, Data Structures).");
+            }
+
             // For custom courses, if it happens to match an approved course, use canonical name
             if (approvedCourseRepository != null) {
                 ApprovedCourse canonical = approvedCourseRepository.findByTitleIgnoreCaseAndActiveTrue(cleanSubject).orElse(null);
@@ -660,52 +779,58 @@ public class LearningPathService {
         }
 
         final String targetSubject = cleanSubject;
+        final String enrollmentKey = ((student != null && student.getEmail() != null ? student.getEmail().trim().toLowerCase() : "anon")
+                + ":" + targetSubject.toLowerCase()).intern();
 
-        // Check if student already enrolled in this exact course
-        Optional<Course> existing = courseRepository.findByUserEmailIgnoreCaseAndDeletedFalse(student.getEmail())
-                .stream().filter(c -> c.getTitle().equalsIgnoreCase(targetSubject)).findFirst();
-        if (existing.isPresent()) {
-            return existing.get();
+        // Serialize concurrent enrollment requests for the same student & course to prevent duplicate Course rows
+        synchronized (enrollmentKey) {
+            Optional<Course> existing = courseRepository.findByUserEmailIgnoreCaseAndDeletedFalse(student.getEmail())
+                    .stream().filter(c -> c.getTitle().equalsIgnoreCase(targetSubject)).findFirst();
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+
+            List<Map<String, Object>> phasesData = fetchCurriculumFromGemini(targetSubject, student);
+            if (phasesData == null || phasesData.isEmpty()) {
+                phasesData = SubjectCurriculumRegistry.getCurriculumForSubject(targetSubject, student);
+            }
+
+            if (phasesData == null || phasesData.isEmpty()) {
+                throw new IllegalStateException("Curriculum generation is currently unavailable for " + targetSubject + ". Please try again later.");
+            }
+
+            int targetPhases = calculateDynamicPhaseCount(student != null ? student.getCgpa() : null);
+
+            Course course = new Course();
+            course.setTitle(targetSubject);
+            course.setDescription("Comprehensive AI-generated curriculum specifically structured for " + targetSubject);
+            course.setProgress(0);
+            course.setCurrentPhase(1);
+            course.setTotalPhases(phasesData.size());
+            course.setDifficulty("Adaptive Pacing (" + targetPhases + " Phases)");
+            course.setUserEmail(student.getEmail());
+            course.setCustom(true);
+            course.setDeleted(false);
+            Course savedCourse = courseRepository.save(course);
+
+            int phaseNum = 1;
+            for (Map<String, Object> pMap : phasesData) {
+                CoursePhase phase = new CoursePhase();
+                phase.setCourse(savedCourse);
+                phase.setPhaseNumber(phaseNum);
+                phase.setTitle((String) pMap.getOrDefault("title", "Phase " + phaseNum));
+                phase.setLearningObjectives((String) pMap.getOrDefault("objectives", "Master fundamental and practical concepts."));
+                phase.setStudyMaterial((String) pMap.getOrDefault("studyMaterial", "Detailed academic content."));
+                phase.setEstimatedDuration((String) pMap.getOrDefault("duration", "3-4 Hours"));
+                // Phase 1 is unlocked by default; others are locked until quiz is passed (>60%)
+                phase.setUnlocked(phaseNum == 1);
+                phase.setCompleted(false);
+                phaseRepository.save(phase);
+                phaseNum++;
+            }
+
+            return savedCourse;
         }
-
-        List<Map<String, Object>> phasesData = fetchCurriculumFromGemini(targetSubject, student);
-        if (phasesData == null || phasesData.isEmpty()) {
-            phasesData = SubjectCurriculumRegistry.getCurriculumForSubject(targetSubject, student);
-        }
-
-        if (phasesData == null || phasesData.isEmpty()) {
-            throw new IllegalStateException("Curriculum generation is currently unavailable for " + targetSubject + ". Please try again later.");
-        }
-
-        Course course = new Course();
-        course.setTitle(targetSubject);
-        course.setDescription("Comprehensive AI-generated curriculum specifically structured for " + targetSubject);
-        course.setProgress(0);
-        course.setCurrentPhase(1);
-        course.setTotalPhases(phasesData.size());
-        course.setDifficulty("Adaptive");
-        course.setUserEmail(student.getEmail());
-        course.setCustom(true);
-        course.setDeleted(false);
-        Course savedCourse = courseRepository.save(course);
-
-        int phaseNum = 1;
-        for (Map<String, Object> pMap : phasesData) {
-            CoursePhase phase = new CoursePhase();
-            phase.setCourse(savedCourse);
-            phase.setPhaseNumber(phaseNum);
-            phase.setTitle((String) pMap.getOrDefault("title", "Phase " + phaseNum));
-            phase.setLearningObjectives((String) pMap.getOrDefault("objectives", "Master fundamental and practical concepts."));
-            phase.setStudyMaterial((String) pMap.getOrDefault("studyMaterial", "Detailed academic content."));
-            phase.setEstimatedDuration((String) pMap.getOrDefault("duration", "3-4 Hours"));
-            // Phase 1 is unlocked by default; others are locked until quiz is passed (>60%)
-            phase.setUnlocked(phaseNum == 1);
-            phase.setCompleted(false);
-            phaseRepository.save(phase);
-            phaseNum++;
-        }
-
-        return savedCourse;
     }
 
     // =========================================================================

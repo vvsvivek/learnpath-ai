@@ -3,6 +3,7 @@ package com.vrsec.backend.service.ai;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
@@ -21,8 +22,15 @@ public class OpenAiProvider implements AiProvider {
     @Value("${openai.model:gpt-4o-mini}")
     private String openaiModel = "gpt-4o-mini";
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static RestTemplate createBoundedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10000);
+        factory.setReadTimeout(25000);
+        return new RestTemplate(factory);
+    }
 
     @Override
     public String getProviderName() {

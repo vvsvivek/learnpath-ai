@@ -1,0 +1,46 @@
+name: Supabase Read-Only Activity Check & Render Health Monitor
+
+on:
+  schedule:
+    # Runs every 3 days at 06:00 UTC to perform a genuine read-only PostgreSQL query
+    # and alert via GitHub Actions failure notification if Supabase or Render is unreachable.
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  database-and-api-health:
+    name: Verify Supabase Read-Only Activity & Backend Readiness
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify Required Secrets Are Configured
+        env:
+          HAS_DB_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
+        run: |
+          if [ "$HAS_DB_URL" != "true" ]; then
+            echo "::error::Missing required GitHub Actions secret SUPABASE_DB_URL. Set SUPABASE_DB_URL (with sslmode=require) in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL Client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Execute Read-Only Supabase PostgreSQL Check (SSL Enforced)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: require
+        run: |
+          echo "Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT 1 AS alive, current_database() AS db, NOW() AT TIME ZONE 'UTC' AS checked_utc;"
+
+      - name: Verify Render Liveness & DB Readiness Endpoints
+        env:
+          RENDER_BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL }}
+        run: |
+          TARGET_URL="${RENDER_BACKEND_URL:-https://ai-learning-backend-ztk7.onrender.com}"
+          echo "Probing liveness at $TARGET_URL/api/health (allowing Render cold-start)..."
+          curl --fail --show-error --silent --max-time 90 "$TARGET_URL/api/health"
+          echo ""
+          echo "Probing read-only DB readiness at $TARGET_URL/api/health/db..."
+          curl --fail --show-error --silent --max-time 30 "$TARGET_URL/api/health/db"
+          echo ""

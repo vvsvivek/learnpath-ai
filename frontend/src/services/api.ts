@@ -5,15 +5,21 @@ interface RequestOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: any;
+  timeoutMs?: number;
 }
 
 let storedToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 
 export const setAuthToken = (token: string | null) => {
   storedToken = token;
 };
 
 export const getAuthToken = () => storedToken;
+
+export const setOnUnauthorizedHandler = (handler: (() => void) | null) => {
+  unauthorizedHandler = handler;
+};
 
 async function request(endpoint: string, options: RequestOptions = {}): Promise<any> {
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
@@ -27,9 +33,19 @@ async function request(endpoint: string, options: RequestOptions = {}): Promise<
     headers.Authorization = `Bearer ${storedToken}`;
   }
 
+  const timeoutMs =
+    options.timeoutMs ??
+    (endpoint.includes('/chat/') || endpoint.includes('/generate') || endpoint.includes('/course/select')
+      ? 45000
+      : 25000);
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+
   const config: RequestInit = {
     method: options.method || 'GET',
     headers,
+    ...(controller ? { signal: controller.signal } : {}),
   };
 
   if (options.body) {
@@ -43,13 +59,28 @@ async function request(endpoint: string, options: RequestOptions = {}): Promise<
     const data = isJson ? await res.json() : await res.text();
 
     if (!res.ok) {
+      if (res.status === 401 && headers.Authorization && !endpoint.startsWith('/api/auth/login') && !endpoint.startsWith('/api/auth/verify-otp')) {
+        storedToken = null;
+        if (unauthorizedHandler) {
+          unauthorizedHandler();
+        }
+      }
       const errorMsg = (typeof data === 'object' && data?.error) || (typeof data === 'object' && data?.message) || `Request failed with status ${res.status}`;
       throw new Error(errorMsg);
     }
     return data;
   } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      const timeoutError = new Error('Server request timed out. The cloud backend may be waking up — please retry in a few seconds.');
+      console.warn(`[API TIMEOUT] ${options.method || 'GET'} ${url}`);
+      throw timeoutError;
+    }
     console.warn(`[API ERROR] ${options.method || 'GET'} ${url} ->`, err.message);
     throw err;
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
 }
 
@@ -103,15 +134,39 @@ export const api = {
     return data;
   },
 
-  getCurrentUser: async (email?: string) => {
-    return await request(`/api/auth/me${email ? `?email=${encodeURIComponent(email)}` : ''}`);
+  getCurrentUser: async (token?: string) => {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return await request('/api/auth/me', { headers });
+  },
+
+  changePassword: async (newPassword: string, token?: string) => {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return await request('/api/auth/change-password', {
+      method: 'POST',
+      headers,
+      body: { newPassword },
+    });
   },
 
   // 2. Student Dashboard & Courses
-  getDashboard: async (email?: string, token?: string) => {
+  getDashboard: async (
+    email?: string,
+    token?: string,
+    cohortParams?: { branch?: string; year?: string; semester?: string; cgpa?: number; areaOfInterest?: string }
+  ) => {
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    return await request(`/api/main/dashboard${email ? `?email=${encodeURIComponent(email)}` : ''}`, { headers });
+    const q = new URLSearchParams();
+    if (email) q.append('email', email);
+    if (cohortParams?.branch) q.append('branch', cohortParams.branch);
+    if (cohortParams?.year) q.append('year', cohortParams.year);
+    if (cohortParams?.semester) q.append('semester', cohortParams.semester);
+    if (cohortParams?.cgpa != null) q.append('cgpa', String(cohortParams.cgpa));
+    if (cohortParams?.areaOfInterest) q.append('areaOfInterest', cohortParams.areaOfInterest);
+    const queryString = q.toString() ? `?${q.toString()}` : '';
+    return await request(`/api/main/dashboard${queryString}`, { headers });
   },
 
   getCatalogue: async (params?: {
@@ -316,6 +371,69 @@ export const api = {
 
   deleteRecommendation: async (id: number) => {
     return await request(`/api/faculty/recommend/${id}`, { method: 'DELETE' });
+  },
+
+  // Advanced Faculty Command Center Endpoints
+  getConceptHeatmap: async (branch?: string) => {
+    return await request(`/api/faculty/analytics/concept-heatmap${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`);
+  },
+
+  getEarlyWarningAnalytics: async (branch?: string) => {
+    return await request(`/api/faculty/analytics/early-warning${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`);
+  },
+
+  pushRemedialIntervention: async (payload: {
+    topicName: string;
+    targetBranch?: string;
+    targetYear?: string;
+    targetSemester?: string;
+    instructorNote?: string;
+    studentIds?: number[];
+  }) => {
+    return await request('/api/faculty/remedial/push', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  sendInstructorNote: async (studentId: number, payload: { note: string; courseTitle?: string }) => {
+    return await request(`/api/faculty/student/${studentId}/note`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  generateQuizPreview: async (payload: {
+    topic: string;
+    branch?: string;
+    difficulty?: string;
+    count?: number;
+  }) => {
+    return await request('/api/faculty/quiz/generate-preview', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  publishFacultyQuiz: async (payload: {
+    title: string;
+    branch?: string;
+    year?: string;
+    semester?: string;
+    questions?: any[];
+  }) => {
+    return await request('/api/faculty/quiz/create', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  getObeAttainment: async (branch?: string) => {
+    return await request(`/api/faculty/analytics/obe-attainment${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`);
+  },
+
+  exportCohortSummary: async (branch?: string) => {
+    return await request(`/api/faculty/export/cohort-summary${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`);
   },
 
   // 5. AI Chat Hub (Student AI & Faculty AI)

@@ -147,7 +147,7 @@ export default function AuthScreen({
               semester: studentSemester,
               cgpa: isNaN(parsedCgpa) ? 8.0 : parsedCgpa,
               areaOfInterest: studentInterest,
-            });
+            }, res.token);
             Alert.alert('Welcome!', 'Registration completed! Your learning roadmaps and recommendations have been tailored to your profile.');
             onLoginComplete({ ...(updatedProfile || res.user), token: res.token, branch: studentBranch, academicYear: studentYear, semester: studentSemester, cgpa: parsedCgpa, areaOfInterest: studentInterest }, studentBranch);
             return;
@@ -159,7 +159,7 @@ export default function AuthScreen({
             const updatedProfile = await api.updateProfile({
               email: cleanEmail,
               branch: facultyBranchSelection,
-            });
+            }, res.token);
             Alert.alert('Welcome Professor!', `Registration completed! Your account is assigned to the Department of ${facultyBranchSelection}.`);
             onLoginComplete({ ...(updatedProfile || res.user), token: res.token, branch: facultyBranchSelection }, facultyBranchSelection);
             return;
@@ -182,26 +182,17 @@ export default function AuthScreen({
   const handleGoogleSignIn = async () => {
     Alert.alert(
       'Google Authentication',
-      'Please select your university or personal Google account.',
+      'We will send a secure 6-digit verification code to your Google email address to verify ownership.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Continue with Google',
+          text: 'Continue with Email Verification',
           onPress: async () => {
             if (!email.trim()) {
               Alert.alert('Account Required', 'Please enter your Google account email in the input box first.');
               return;
             }
-            try {
-              setLoading(true);
-              const clean = email.trim().toLowerCase();
-              const res = await api.verifyOtp(clean, '000000', fullName.trim());
-              onLoginComplete(res.user, res.user.branch || 'CSE');
-            } catch {
-              handleSendOtp();
-            } finally {
-              setLoading(false);
-            }
+            handleSendOtp();
           },
         },
       ]

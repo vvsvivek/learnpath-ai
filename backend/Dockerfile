@@ -12,4 +12,5 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 ENV PORT=5000
 EXPOSE 5000
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+# Bounded heap keeps Spring Boot safely within Render Free 512MB container RAM limits
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+UseG1GC", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

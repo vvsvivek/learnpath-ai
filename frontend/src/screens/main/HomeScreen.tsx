@@ -14,7 +14,11 @@ import {
 } from 'react-native';
 import { Colors, Radii, Spacing } from '../../styles/theme';
 import { api } from '../../services/api';
-import { getSpecializationCoursesForInterest } from '../../config/academicData';
+import {
+  getSpecializationCoursesForInterest,
+  getCuratedAcademicCoursesForStudent,
+  validateAcademicSubject,
+} from '../../config/academicData';
 
 interface HomeScreenProps {
   userData: any;
@@ -62,22 +66,30 @@ export default function HomeScreen({
   const [customCourseInput, setCustomCourseInput] = useState('');
   const [generatingCustomCourse, setGeneratingCustomCourse] = useState(false);
 
-  const branch = dashboardData?.profile?.branch || userData?.branch || 'CSE';
-  const academicYear = dashboardData?.profile?.academicYear || userData?.academicYear || '2nd Year';
-  const semester = dashboardData?.profile?.semester || userData?.semester || '1st Sem';
-  const areaOfInterest = dashboardData?.profile?.areaOfInterest || userData?.areaOfInterest || '';
-  const rawCgpa = dashboardData?.profile?.cgpa ?? dashboardData?.cgpa ?? userData?.cgpa;
+  // Dynamic Student Cohort Prioritizing Active User Profile
+  const branch = userData?.branch || dashboardData?.profile?.branch || 'CSE';
+  const academicYear = userData?.academicYear || dashboardData?.profile?.academicYear || '2nd Year';
+  const semester = userData?.semester || dashboardData?.profile?.semester || '1st Sem';
+  const areaOfInterest = userData?.areaOfInterest || dashboardData?.profile?.areaOfInterest || '';
+  const rawCgpa = userData?.cgpa ?? dashboardData?.profile?.cgpa ?? dashboardData?.cgpa;
   const displayCgpa =
     rawCgpa != null && !isNaN(Number(rawCgpa)) && Number(rawCgpa) > 0
       ? Number(rawCgpa).toFixed(2)
       : '0.00';
 
-  // Fetch Dashboard data
+  // Fetch Dashboard data with cohort awareness
   const fetchDashboard = async () => {
     if (!email) return;
     try {
       setLoadingDashboard(true);
-      const data = await api.getDashboard(email);
+      const numCgpa = typeof rawCgpa === 'number' ? rawCgpa : parseFloat(String(rawCgpa || ''));
+      const data = await api.getDashboard(email, undefined, {
+        branch,
+        year: academicYear,
+        semester,
+        cgpa: !isNaN(numCgpa) ? numCgpa : undefined,
+        areaOfInterest,
+      });
       setDashboardData(data);
     } catch (err: any) {
       console.warn('Dashboard fetch warning:', err.message);
@@ -88,17 +100,43 @@ export default function HomeScreen({
 
   useEffect(() => {
     fetchDashboard();
-  }, [email]);
+  }, [email, branch, academicYear, semester, rawCgpa, areaOfInterest]);
 
   const activeCourses: CourseItem[] = dashboardData?.activeCourses || [];
   const recommendations: CourseItem[] = dashboardData?.recommendations || [];
-  const academicRecommendations: CourseItem[] =
-    dashboardData?.academicRecommendations && dashboardData.academicRecommendations.length > 0
-      ? dashboardData.academicRecommendations
-      : recommendations;
+
+  // Fallback Curated Academic Courses tailored to Branch, Year, Semester, and CGPA
+  const fallbackCuratedAcademic: CourseItem[] = React.useMemo(() => {
+    const numCgpa = typeof rawCgpa === 'number' ? rawCgpa : parseFloat(String(rawCgpa || ''));
+    return getCuratedAcademicCoursesForStudent(
+      branch,
+      academicYear,
+      semester,
+      !isNaN(numCgpa) ? numCgpa : undefined,
+      email
+    );
+  }, [branch, academicYear, semester, rawCgpa, email]);
+
+  const academicRecommendations: CourseItem[] = React.useMemo(() => {
+    const backendRecs = dashboardData?.academicRecommendations || dashboardData?.recommendations;
+    if (backendRecs && backendRecs.length > 0) {
+      // Ensure backend recommendations match the active student branch
+      const matchesBranch = backendRecs.some(
+        (c: any) =>
+          !c.branch ||
+          c.branch.toUpperCase() === branch.toUpperCase() ||
+          c.branch === 'SHARED' ||
+          c.branch === 'ALL'
+      );
+      if (matchesBranch) return backendRecs;
+    }
+    return fallbackCuratedAcademic;
+  }, [dashboardData?.academicRecommendations, dashboardData?.recommendations, fallbackCuratedAcademic, branch]);
+
   const fallbackInterestCourses: CourseItem[] = React.useMemo(() => {
-    return getSpecializationCoursesForInterest(areaOfInterest, branch);
-  }, [areaOfInterest, branch]);
+    const numCgpa = typeof rawCgpa === 'number' ? rawCgpa : parseFloat(String(rawCgpa || ''));
+    return getSpecializationCoursesForInterest(areaOfInterest, branch, email, !isNaN(numCgpa) ? numCgpa : undefined);
+  }, [areaOfInterest, branch, email, rawCgpa]);
 
   const interestRecommendations: CourseItem[] =
     dashboardData?.interestRecommendations && dashboardData.interestRecommendations.length > 0
@@ -111,7 +149,7 @@ export default function HomeScreen({
     return activeCourses.some((c) => c.title.toLowerCase() === courseTitle.toLowerCase());
   };
 
-  // Handle Custom Path Generation
+  // Handle Custom Path Generation with Academic Validation & Anti-Garbage Filter
   const handleGenerateCustomPath = async () => {
     const topic = customCourseInput.trim();
     if (!topic) {
@@ -121,23 +159,49 @@ export default function HomeScreen({
       );
       return;
     }
+
+    // Academic Anti-Garbage Validation (Branch-Aware: CSE, ECE, EEE, MECH, CIVIL)
+    const validation = validateAcademicSubject(topic, branch);
+    if (!validation.isValid) {
+      Alert.alert(
+        'Course Not Found',
+        validation.errorMessage ||
+          `"${topic}" is not recognized as a valid academic subject in the engineering curriculum. Please choose from our catalogue or enter a recognized course (e.g. Operating Systems, DBMS, Machine Learning, Data Structures).`,
+        [
+          { text: 'Try Again', style: 'cancel' },
+          ...(validation.suggestedCourses?.slice(0, 2).map((sugg) => ({
+            text: `Try: ${sugg.split('&')[0].trim()}`,
+            onPress: () => {
+              setCustomCourseInput(sugg);
+            },
+          })) || []),
+        ]
+      );
+      return;
+    }
+
+    const canonicalTopic = validation.normalizedTitle;
+
     try {
       setGeneratingCustomCourse(true);
       const userToken = userData?.token || api.getAuthToken();
-      await api.generateCustomPath(email, topic, userToken);
+      await api.generateCustomPath(email, canonicalTopic, userToken);
       setCustomCourseInput('');
       await fetchDashboard();
-      onSelectSubject(topic);
+      onSelectSubject(canonicalTopic);
       onNavigate('Roadmap');
-      Alert.alert('Path Generated!', `AI has structured a personalized learning path with syllabus and quizzes for "${topic}".`);
+      Alert.alert(
+        'Learning Path Generated! 🚀',
+        `AI has dynamically structured a personalized academic roadmap with syllabus phases and topic quizzes for "${canonicalTopic}".`
+      );
     } catch (err: any) {
       console.warn('Backend custom path error, activating client fallback:', err.message);
       setCustomCourseInput('');
-      onSelectSubject(topic);
+      onSelectSubject(canonicalTopic);
       onNavigate('Roadmap');
       Alert.alert(
-        'Learning Roadmap Ready!',
-        `Your personalized learning roadmap for "${topic}" is ready. Review your syllabus phases and start learning.`
+        'Learning Roadmap Ready! 📚',
+        `Your personalized learning roadmap for "${canonicalTopic}" is ready. Review your syllabus phases and start learning.`
       );
     } finally {
       setGeneratingCustomCourse(false);
@@ -691,13 +755,20 @@ export default function HomeScreen({
       </Modal>
 
       {/* =======================================================================
-          MODAL: VIEW ALL RECOMMENDATIONS
+          MODAL: VIEW ALL CURATED ACADEMIC RECOMMENDATIONS
       ======================================================================= */}
       <Modal visible={showAllRecommendationsModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
-              <Text style={styles.modalCourseTitle}>Recommended Courses ({recommendations.length})</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalCourseTitle}>
+                  Curated for {branch} ({semester})
+                </Text>
+                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                  Calibrated to CGPA: {displayCgpa} • {academicRecommendations.length} Subjects
+                </Text>
+              </View>
               <TouchableOpacity
                 style={styles.modalCloseBtn}
                 onPress={() => setShowAllRecommendationsModal(false)}
@@ -707,24 +778,32 @@ export default function HomeScreen({
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.modalScrollBody}>
-              {recommendations.map((item) => (
+              {academicRecommendations.map((item) => (
                 <TouchableOpacity
-                  key={item.id}
+                  key={`all-rec-${item.id || item.title}`}
                   style={[styles.recommendationCard, { marginBottom: 12 }]}
                   onPress={() => {
                     setShowAllRecommendationsModal(false);
                     setSelectedCourseDetails(item);
                     setShowCourseDetailsModal(true);
                   }}
+                  activeOpacity={0.85}
                 >
-                  <Text style={styles.recCategoryTag}>{item.category || 'Computer Science'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={[styles.recCategoryTag, { marginRight: 6 }]}>
+                      {(item.category || branch).toUpperCase()}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>
+                      • {item.academicYear || academicYear} • {item.difficulty || 'Core'}
+                    </Text>
+                  </View>
                   <Text style={styles.recTitleText}>{item.title}</Text>
                   <Text style={styles.recDescriptionText} numberOfLines={2}>
                     {item.description}
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                    <Text style={{ fontSize: 12, color: '#64748B' }}>⏱️ {item.duration || '8 Weeks'}</Text>
-                    <Text style={{ fontSize: 12, color: '#6D28D9', fontWeight: '700' }}>View Details →</Text>
+                    <Text style={{ fontSize: 12, color: '#64748B' }}>⏱️ {item.duration || '6 Weeks'}</Text>
+                    <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>View Details →</Text>
                   </View>
                 </TouchableOpacity>
               ))}

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import GetStartedScreen from './src/screens/auth/GetStartedScreen';
 import AuthScreen from './src/screens/auth/AuthScreen';
 import MainLayout from './src/screens/main/MainLayout';
 import SettingsScreen from './src/screens/SettingsScreen';
+import { api, setOnUnauthorizedHandler } from './src/services/api';
 
 // Disable system font scaling globally across the app so layouts match emulator scaling on physical phones
 if ((Text as any).defaultProps) {
@@ -22,6 +23,14 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'SIGN_IN' | 'REGISTER'>('SIGN_IN');
   const [userData, setUserData] = useState<any>(null);
   const [facultyBranch, setFacultyBranch] = useState<string>('CSE');
+
+  useEffect(() => {
+    setOnUnauthorizedHandler?.(() => {
+      setUserData(null);
+      setCurrentScreen('Auth');
+    });
+    return () => setOnUnauthorizedHandler?.(null);
+  }, []);
 
   const renderCurrentScreen = () => {
     if (currentScreen === 'GetStarted') {
@@ -64,8 +73,10 @@ export default function App() {
     if (currentScreen === 'Settings') {
       return (
         <SettingsScreen
+          userData={userData}
           onBack={() => setCurrentScreen('Main')}
           onLogout={() => {
+            api.setAuthToken(null);
             setUserData(null);
             setCurrentScreen('Auth');
           }}
@@ -79,6 +90,7 @@ export default function App() {
         facultyBranch={facultyBranch}
         onNavigateSettings={() => setCurrentScreen('Settings')}
         onLogout={() => {
+          api.setAuthToken(null);
           setUserData(null);
           setCurrentScreen('Auth');
         }}

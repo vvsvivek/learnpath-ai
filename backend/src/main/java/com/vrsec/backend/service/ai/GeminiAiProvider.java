@@ -3,6 +3,7 @@ package com.vrsec.backend.service.ai;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -17,8 +18,15 @@ public class GeminiAiProvider implements AiProvider {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static RestTemplate createBoundedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10000);
+        factory.setReadTimeout(25000);
+        return new RestTemplate(factory);
+    }
 
     @Override
     public String getProviderName() {
@@ -33,7 +41,7 @@ public class GeminiAiProvider implements AiProvider {
     @Override
     public AiProviderResponse executeChat(AiProviderRequest request) {
         if (!isConfigured()) {
-            return AiProviderResponse.failure("Gemini API key is not configured", "gemini-3.8-flash", 503, 0, Collections.emptyMap());
+            return AiProviderResponse.failure("Gemini API key is not configured", "gemini-2.5-flash", 503, 0, Collections.emptyMap());
         }
 
         // Map messages to Gemini parts format
@@ -46,7 +54,7 @@ public class GeminiAiProvider implements AiProvider {
             }
         }
 
-        String[] candidateModels = {"gemini-3.8-flash", "gemini-3.5-flash-lite"};
+        String[] candidateModels = {"gemini-2.5-flash", "gemini-2.0-flash"};
         long startTime = System.currentTimeMillis();
         String lastError = null;
 
@@ -98,19 +106,19 @@ public class GeminiAiProvider implements AiProvider {
 
         long latency = System.currentTimeMillis() - startTime;
         return AiProviderResponse.failure(lastError != null ? lastError : "Gemini API invocation failed",
-                "gemini-3.8-flash", 500, latency, Collections.emptyMap());
+                "gemini-2.5-flash", 500, latency, Collections.emptyMap());
     }
 
     @Override
     public AiProviderResponse testConnection(String model) {
         if (!isConfigured()) {
-            return AiProviderResponse.failure("Gemini API key is not configured", "gemini-3.8-flash", 503, 0, Collections.emptyMap());
+            return AiProviderResponse.failure("Gemini API key is not configured", "gemini-2.5-flash", 503, 0, Collections.emptyMap());
         }
         AiProviderRequest probe = new AiProviderRequest(
                 null,
                 null,
                 Collections.singletonList(Map.of("role", "user", "content", "ping")),
-                "gemini-3.8-flash",
+                "gemini-2.5-flash",
                 50,
                 0.0,
                 "health-probe"

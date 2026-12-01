@@ -7,14 +7,19 @@ import com.vrsec.backend.model.User;
 import com.vrsec.backend.repository.EmailOtpRepository;
 import com.vrsec.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,8 +52,25 @@ public class AuthService {
     }
 
     private final SecureRandom secureRandom = new SecureRandom();
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static final int MAX_FAILED_LOGIN_ATTEMPTS = 5;
+    private static final long LOGIN_LOCKOUT_SECONDS = 600L; // 10 minutes
+    private final Map<String, LoginAttemptWindow> failedLoginTracker = new ConcurrentHashMap<>();
+
+    private static final class LoginAttemptWindow {
+        int failures;
+        long windowStartEpochSec;
+        long lockedUntilEpochSec;
+    }
+
+    private static RestTemplate createBoundedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10000);
+        factory.setReadTimeout(15000);
+        return new RestTemplate(factory);
+    }
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
 
@@ -342,6 +364,7 @@ public class AuthService {
         // OTP is verified successfully!
         otpEntity.setUsed(true);
         otpRepository.save(otpEntity);
+        failedLoginTracker.remove(cleanEmail);
 
         Optional<User> userOpt = userRepository.findByEmail(cleanEmail);
 
@@ -451,15 +474,26 @@ public class AuthService {
     }
 
     public Map<String, Object> passwordLogin(String rawEmail, String password) {
-        if (rawEmail == null || password == null) {
+        if (rawEmail == null || password == null || password.isEmpty()) {
             throw new IllegalArgumentException("Email and password are required.");
         }
         String cleanEmail = rawEmail.trim().toLowerCase();
-        User user = userRepository.findByEmail(cleanEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password."));
+        long nowEpochSec = Instant.now(clock).getEpochSecond();
 
-        String hashed = hashPassword(password);
-        if (user.getPassword() != null && (user.getPassword().equals(hashed) || user.getPassword().equals(password))) {
+        LoginAttemptWindow existingWindow = failedLoginTracker.get(cleanEmail);
+        if (existingWindow != null && existingWindow.lockedUntilEpochSec > nowEpochSec) {
+            long waitMin = Math.max(1L, (existingWindow.lockedUntilEpochSec - nowEpochSec + 59) / 60);
+            throw new IllegalArgumentException("Too many failed login attempts. Please wait " + waitMin + " minute(s) or sign in via Email OTP.");
+        }
+
+        User user = userRepository.findByEmail(cleanEmail).orElse(null);
+        if (user != null && verifyPassword(password, user.getPassword())) {
+            failedLoginTracker.remove(cleanEmail);
+            // Seamlessly upgrade any legacy unsalted SHA-256 hash to salted PBKDF2-HMAC-SHA256
+            if (user.getPassword() != null && !user.getPassword().startsWith("pbkdf2_sha256$")) {
+                user.setPassword(hashPassword(password));
+                userRepository.save(user);
+            }
             String token = jwtService.generateToken(user.getEmail(), user.getRole(), user.getId());
             Map<String, Object> result = new HashMap<>();
             result.put("token", token);
@@ -467,7 +501,36 @@ public class AuthService {
             result.put("role", user.getRole());
             return result;
         }
+
+        // Track failed attempt inside sliding window regardless of user existence (anti-enumeration)
+        failedLoginTracker.compute(cleanEmail, (k, w) -> {
+            if (w == null || (nowEpochSec - w.windowStartEpochSec) > LOGIN_LOCKOUT_SECONDS) {
+                LoginAttemptWindow nw = new LoginAttemptWindow();
+                nw.windowStartEpochSec = nowEpochSec;
+                nw.failures = 1;
+                return nw;
+            }
+            w.failures++;
+            if (w.failures >= MAX_FAILED_LOGIN_ATTEMPTS) {
+                w.lockedUntilEpochSec = nowEpochSec + LOGIN_LOCKOUT_SECONDS;
+            }
+            return w;
+        });
+
         throw new IllegalArgumentException("Invalid email or password.");
+    }
+
+    public void changePassword(String authenticatedEmail, String newPassword) {
+        if (authenticatedEmail == null || authenticatedEmail.trim().isEmpty()) {
+            throw new IllegalArgumentException("Authentication required.");
+        }
+        if (newPassword == null || newPassword.trim().length() < 8) {
+            throw new IllegalArgumentException("Password must be at least 8 characters long.");
+        }
+        User user = userRepository.findByEmail(authenticatedEmail.trim().toLowerCase())
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found."));
+        user.setPassword(hashPassword(newPassword.trim()));
+        userRepository.save(user);
     }
 
     public Map<String, Object> sanitizeUser(User user) {
@@ -486,19 +549,72 @@ public class AuthService {
         return map;
     }
 
+    private static final int PBKDF2_ITERATIONS = 120000;
+    private static final int PBKDF2_KEY_LENGTH = 256;
+
+    /**
+     * One-way salted PBKDF2-HMAC-SHA256 password hashing.
+     * Unique per-user 16-byte cryptographic salt guarantees nobody (including DB admins)
+     * can see, reverse, or lookup passwords in rainbow tables.
+     */
     public String hashPassword(String password) {
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password cannot be empty.");
+        }
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(password.getBytes());
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
-                hexString.append(hex);
-            }
-            return hexString.toString();
+            byte[] salt = new byte[16];
+            secureRandom.nextBytes(salt);
+            byte[] derived = pbkdf2(password.toCharArray(), salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LENGTH);
+            return "pbkdf2_sha256$" + PBKDF2_ITERATIONS + "$"
+                    + Base64.getEncoder().encodeToString(salt) + "$"
+                    + Base64.getEncoder().encodeToString(derived);
         } catch (Exception e) {
-            return password;
+            throw new IllegalStateException("Cryptographic password hashing failed.", e);
+        }
+    }
+
+    public boolean verifyPassword(String rawPassword, String storedHash) {
+        if (rawPassword == null || storedHash == null || storedHash.isEmpty()) {
+            return false;
+        }
+        try {
+            if (storedHash.startsWith("pbkdf2_sha256$")) {
+                String[] parts = storedHash.split("\\$");
+                if (parts.length != 4) return false;
+                int iterations = Integer.parseInt(parts[1]);
+                byte[] salt = Base64.getDecoder().decode(parts[2]);
+                byte[] expected = Base64.getDecoder().decode(parts[3]);
+                byte[] actual = pbkdf2(rawPassword.toCharArray(), salt, iterations, expected.length * 8);
+                return MessageDigest.isEqual(expected, actual);
+            }
+            // Legacy 64-char hex SHA-256 support only (plaintext comparison strictly forbidden)
+            if (storedHash.matches("^[0-9a-fA-F]{64}$")) {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                byte[] hash = md.digest(rawPassword.getBytes(StandardCharsets.UTF_8));
+                StringBuilder hexString = new StringBuilder();
+                for (byte b : hash) {
+                    String hex = Integer.toHexString(0xff & b);
+                    if (hex.length() == 1) hexString.append('0');
+                    hexString.append(hex);
+                }
+                return MessageDigest.isEqual(
+                        hexString.toString().getBytes(StandardCharsets.UTF_8),
+                        storedHash.toLowerCase().getBytes(StandardCharsets.UTF_8)
+                );
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private byte[] pbkdf2(char[] password, byte[] salt, int iterations, int keyLengthBits) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, keyLengthBits);
+        try {
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            return skf.generateSecret(spec).getEncoded();
+        } finally {
+            spec.clearPassword();
         }
     }
 }

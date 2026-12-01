@@ -558,4 +558,134 @@ public class RecommendationAndProfileTest {
         ResponseEntity<?> res2 = apiController.deleteAccount("InvalidToken");
         assertEquals(HttpStatus.UNAUTHORIZED, res2.getStatusCode());
     }
+
+    // =========================================================================
+    // SCENARIO 13: Recommendations change between students based on Area of Interest
+    // =========================================================================
+    @Test
+    void testScenario13_RecommendationsChangeBasedOnAreaOfInterest() {
+        User studentAi = new User();
+        studentAi.setEmail("ai.researcher@vrsec.ac.in");
+        studentAi.setBranch("CSE");
+        studentAi.setAcademicYear("3rd Year");
+        studentAi.setSemester("1st Sem");
+        studentAi.setCgpa(8.5);
+        studentAi.setAreaOfInterest("Artificial Intelligence & Machine Learning");
+
+        User studentSecurity = new User();
+        studentSecurity.setEmail("sec.analyst@vrsec.ac.in");
+        studentSecurity.setBranch("CSE");
+        studentSecurity.setAcademicYear("3rd Year");
+        studentSecurity.setSemester("1st Sem");
+        studentSecurity.setCgpa(8.5);
+        studentSecurity.setAreaOfInterest("Cybersecurity & Ethical Hacking");
+
+        List<Map<String, Object>> recsAi = learningPathService.getPersonalizedRecommendations(studentAi);
+        List<Map<String, Object>> recsSec = learningPathService.getPersonalizedRecommendations(studentSecurity);
+
+        List<String> titlesAi = recsAi.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+        List<String> titlesSec = recsSec.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+
+        assertNotEquals(titlesAi, titlesSec, "Recommendations must vary between students with different Areas of Interest");
+
+        // Verify interest-tailored recommendations
+        List<Map<String, Object>> interestAi = learningPathService.getInterestRecommendations(studentAi);
+        List<Map<String, Object>> interestSec = learningPathService.getInterestRecommendations(studentSecurity);
+
+        assertFalse(interestAi.isEmpty());
+        assertFalse(interestSec.isEmpty());
+        assertNotEquals(interestAi, interestSec, "Interest-specific recommendations must strictly diverge");
+    }
+
+    // =========================================================================
+    // SCENARIO 14: Recommendations change between students based on CGPA Velocity
+    // =========================================================================
+    @Test
+    void testScenario14_RecommendationsChangeBasedOnCgpaVelocity() {
+        User highCgpaStudent = new User();
+        highCgpaStudent.setEmail("topper@vrsec.ac.in");
+        highCgpaStudent.setBranch("CSE");
+        highCgpaStudent.setAcademicYear("2nd Year");
+        highCgpaStudent.setSemester("1st Sem");
+        highCgpaStudent.setCgpa(9.65);
+
+        User lowCgpaStudent = new User();
+        lowCgpaStudent.setEmail("struggling@vrsec.ac.in");
+        lowCgpaStudent.setBranch("CSE");
+        lowCgpaStudent.setAcademicYear("2nd Year");
+        lowCgpaStudent.setSemester("1st Sem");
+        lowCgpaStudent.setCgpa(5.40);
+
+        List<Map<String, Object>> recsHigh = learningPathService.getPersonalizedRecommendations(highCgpaStudent);
+        List<Map<String, Object>> recsLow = learningPathService.getPersonalizedRecommendations(lowCgpaStudent);
+
+        List<String> titlesHigh = recsHigh.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+        List<String> titlesLow = recsLow.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+
+        assertNotEquals(titlesHigh, titlesLow, "Recommendations must vary dynamically between high and low CGPA students");
+        assertTrue(titlesHigh.contains("Competitive Programming & Advanced Algorithmic Mastery"), "High CGPA must receive Honors Track");
+        assertTrue(titlesLow.contains("Core Academic Engineering Foundations Booster"), "Low CGPA must receive Academic Booster Track");
+        assertFalse(titlesLow.contains("Competitive Programming & Advanced Algorithmic Mastery"), "Low CGPA must not be assigned Honors Track");
+    }
+
+    // =========================================================================
+    // SCENARIO 15: Recommendations dynamically adapt when student enrolls in a course
+    // =========================================================================
+    @Test
+    void testScenario15_RecommendationsAdaptUponCourseEnrollment() {
+        String email = "dynamic.learner@vrsec.ac.in";
+        User student = new User();
+        student.setEmail(email);
+        student.setBranch("CSE");
+        student.setAcademicYear("2nd Year");
+        student.setSemester("1st Sem");
+        student.setCgpa(8.0);
+
+        // Before enrollment
+        List<Map<String, Object>> recsBefore = learningPathService.getPersonalizedRecommendations(student);
+        List<String> titlesBefore = recsBefore.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+        String enrolledSubject = "Data Structures & Algorithmic Complexity";
+        assertTrue(titlesBefore.contains(enrolledSubject), "Course must initially be recommended");
+
+        // Student enrolls in Data Structures
+        Course enrolledCourse = new Course();
+        enrolledCourse.setId(999L);
+        enrolledCourse.setTitle(enrolledSubject);
+        enrolledCourse.setUserEmail(email);
+        enrolledCourse.setDeleted(false);
+        courseDb.put(999L, enrolledCourse);
+
+        // After enrollment: Data Structures must immediately disappear from recommendations
+        List<Map<String, Object>> recsAfter = learningPathService.getPersonalizedRecommendations(student);
+        List<String> titlesAfter = recsAfter.stream().map(r -> (String) r.get("title")).collect(Collectors.toList());
+        assertFalse(titlesAfter.contains(enrolledSubject), "Enrolled course must strictly be excluded from recommendations");
+        assertNotEquals(titlesBefore, titlesAfter, "Recommended courses must refresh upon course enrollment");
+    }
+
+    // =========================================================================
+    // SCENARIO 16: Recommendations differ between new students via Individual Seed
+    // =========================================================================
+    @Test
+    void testScenario16_DivergentRecommendationsViaIndividualSeed() {
+        User student1 = new User();
+        student1.setEmail("student.alpha@vrsec.ac.in");
+        student1.setBranch("CSE");
+        student1.setAcademicYear("3rd Year");
+        student1.setSemester("1st Sem");
+        student1.setCgpa(8.0);
+
+        User student2 = new User();
+        student2.setEmail("student.omega@vrsec.ac.in");
+        student2.setBranch("CSE");
+        student2.setAcademicYear("3rd Year");
+        student2.setSemester("1st Sem");
+        student2.setCgpa(8.0);
+
+        List<Map<String, Object>> interestRecs1 = learningPathService.getInterestRecommendations(student1);
+        List<Map<String, Object>> interestRecs2 = learningPathService.getInterestRecommendations(student2);
+
+        assertFalse(interestRecs1.isEmpty());
+        assertFalse(interestRecs2.isEmpty());
+        assertNotEquals(interestRecs1, interestRecs2, "Two distinct students without explicit interest must receive individualized career tracks");
+    }
 }

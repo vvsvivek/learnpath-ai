@@ -135,8 +135,8 @@ public class DatabaseMigrationConfig implements BeanPostProcessor, PriorityOrder
                 "ALTER TABLE topic_performance ALTER COLUMN topic_id DROP NOT NULL",
                 "UPDATE users SET role = UPPER(role) WHERE role IS NOT NULL",
                 "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (UPPER(role) IN ('STUDENT', 'FACULTY', 'ADMIN', 'student', 'faculty', 'admin'))",
-                "INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider, password) VALUES ('22vr1a0501@vrsec.ac.in', 'Student 22VR1A0501', 'STUDENT', 'CSE', '2nd Year', '1st Sem', 8.50, TRUE, 'EMAIL', 'ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f') ON CONFLICT (email) DO NOTHING",
-                "INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider, password) VALUES ('hod.cse@siddhartha.ac.in', 'Dr. HOD CSE', 'FACULTY', 'CSE', NULL, NULL, NULL, TRUE, 'EMAIL', 'ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f') ON CONFLICT (email) DO NOTHING",
+                "INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider) VALUES ('22vr1a0501@vrsec.ac.in', 'Student 22VR1A0501', 'STUDENT', 'CSE', '2nd Year', '1st Sem', 8.50, TRUE, 'EMAIL') ON CONFLICT (email) DO NOTHING",
+                "INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider) VALUES ('hod.cse@siddhartha.ac.in', 'Dr. HOD CSE', 'FACULTY', 'CSE', NULL, NULL, NULL, TRUE, 'EMAIL') ON CONFLICT (email) DO NOTHING",
                 "CREATE TABLE IF NOT EXISTS approved_courses (id BIGSERIAL PRIMARY KEY, code VARCHAR(255) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL, description TEXT, target_branch VARCHAR(100) DEFAULT 'SHARED', academic_year VARCHAR(100) DEFAULT '1st Year', semester VARCHAR(100) DEFAULT '1st Sem', difficulty VARCHAR(100) DEFAULT 'Intermediate', duration VARCHAR(100) DEFAULT '6 Weeks', category VARCHAR(100) DEFAULT 'CORE', is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW())",
                 "CREATE TABLE IF NOT EXISTS course_requests (id BIGSERIAL PRIMARY KEY, student_email VARCHAR(255) NOT NULL, student_name VARCHAR(255), student_branch VARCHAR(100), student_year VARCHAR(100), student_semester VARCHAR(100), suggested_title VARCHAR(255) NOT NULL, reason TEXT, status VARCHAR(50) NOT NULL DEFAULT 'PENDING', approved_course_id BIGINT, reviewed_by VARCHAR(255), review_notes TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), reviewed_at TIMESTAMPTZ)"
             };
@@ -826,18 +826,18 @@ public class DatabaseMigrationConfig implements BeanPostProcessor, PriorityOrder
                 END LOOP;
             END IF;
 
-            -- 11. SEED DEFAULT TEST ACCOUNTS FOR END-TO-END VERIFICATION (IF ABSENT)
+            -- 11. SEED DEFAULT ACCOUNT IDENTITIES WITHOUT EXPOSED PASSWORDS (IF ABSENT)
             IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'users') THEN
-                INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider, password)
-                SELECT '22vr1a0501@vrsec.ac.in', 'Student 22VR1A0501', 'STUDENT', 'CSE', '2nd Year', '1st Sem', 8.50, TRUE, 'EMAIL', 'ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f'
+                INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider)
+                SELECT '22vr1a0501@vrsec.ac.in', 'Student 22VR1A0501', 'STUDENT', 'CSE', '2nd Year', '1st Sem', 8.50, TRUE, 'EMAIL'
                 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = '22vr1a0501@vrsec.ac.in');
 
-                INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider, password)
-                SELECT 'hod.cse@siddhartha.ac.in', 'Dr. HOD CSE', 'FACULTY', 'CSE', NULL, NULL, NULL, TRUE, 'EMAIL', 'ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f'
+                INSERT INTO users (email, username, role, branch, academic_year, semester, cgpa, is_email_verified, auth_provider)
+                SELECT 'hod.cse@siddhartha.ac.in', 'Dr. HOD CSE', 'FACULTY', 'CSE', NULL, NULL, NULL, TRUE, 'EMAIL'
                 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'hod.cse@siddhartha.ac.in');
             END IF;
 
-            -- 11. PHASE 10: CREATE PERFORMANCE & AUDIT INDEXES
+            -- 12. PHASE 10: CREATE PERFORMANCE & AUDIT INDEXES
             CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
             CREATE INDEX IF NOT EXISTS idx_courses_user_email ON courses(user_email);
             CREATE INDEX IF NOT EXISTS idx_course_phases_course ON course_phases(course_id);
@@ -845,6 +845,62 @@ public class DatabaseMigrationConfig implements BeanPostProcessor, PriorityOrder
             CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id);
             CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id);
             CREATE INDEX IF NOT EXISTS idx_topic_performance_user ON topic_performance(user_id);
+
+            -- 13. PHASE 11: SUPABASE RLS, DATA API PRIVILEGE LOCKDOWN & SEARCH_PATH HARDENING
+            -- Covers ALL tables in public dynamically (active + legacy) and removes anon/authenticated PostgREST access
+            FOR r IN
+                SELECT tablename
+                FROM pg_tables
+                WHERE schemaname = 'public'
+                ORDER BY tablename
+            LOOP
+                EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+            END LOOP;
+
+            FOR r IN
+                SELECT tablename, policyname
+                FROM pg_policies
+                WHERE schemaname = 'public'
+                  AND policyname NOT LIKE 'deny_direct_postgrest_%'
+            LOOP
+                EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', r.policyname, r.tablename);
+            END LOOP;
+
+            FOR r IN
+                SELECT tablename
+                FROM pg_tables
+                WHERE schemaname = 'public'
+                ORDER BY tablename
+            LOOP
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_policies
+                    WHERE schemaname = 'public'
+                      AND tablename = r.tablename
+                      AND policyname = 'deny_direct_postgrest_' || r.tablename
+                ) THEN
+                    EXECUTE format(
+                        'CREATE POLICY %I ON public.%I FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)',
+                        'deny_direct_postgrest_' || r.tablename,
+                        r.tablename
+                    );
+                END IF;
+            END LOOP;
+
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated';
+                EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated';
+            END IF;
+
+            IF to_regprocedure('public.update_updated_at_column()') IS NOT NULL THEN
+                EXECUTE 'REVOKE ALL ON FUNCTION public.update_updated_at_column() FROM PUBLIC, anon, authenticated';
+                EXECUTE 'ALTER FUNCTION public.update_updated_at_column() SET search_path = pg_catalog';
+            END IF;
+
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated';
+                EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated';
+                EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated';
+            END IF;
         END $$;
         """;
 }

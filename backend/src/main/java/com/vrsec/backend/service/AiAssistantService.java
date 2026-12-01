@@ -780,7 +780,7 @@ public class AiAssistantService {
             geminiContents.add(Map.of("role", role, "parts", Collections.singletonList(Map.of("text", text))));
         }
 
-        String[] candidateModels = {"gemini-3.8-flash", "gemini-3.5-flash-lite"};
+        String[] candidateModels = {"gemini-2.5-flash", "gemini-2.0-flash"};
         String lastError = null;
 
         for (String model : candidateModels) {

@@ -1,5 +1,6 @@
 package com.vrsec.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -14,6 +15,7 @@ public class EmailOtp {
     @Column(nullable = false)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 10)
     private String otpCode;
 
@@ -41,7 +43,7 @@ public class EmailOtp {
     }
 
     public boolean isExpired() {
-        return LocalDateTime.now().isAfter(expiresAt);
+        return expiresAt == null || LocalDateTime.now().isAfter(expiresAt);
     }
 
     public Long getId() { return id; }

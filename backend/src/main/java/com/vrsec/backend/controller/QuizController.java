@@ -32,11 +32,29 @@ public class QuizController {
     @Autowired private DataSource dataSource;
 
     /**
-     * Inspects and returns current Supabase quiz table column types and constraints,
-     * safely aligning quiz_questions, quiz_attempts, and topic_performance schemas.
+     * Inspects and returns current Supabase quiz table column types and constraints.
+     * SECURITY: Strictly restricted to verified ADMIN accounts via Bearer JWT.
      */
     @GetMapping("/schema")
-    public ResponseEntity<?> getQuizSchema() {
+    public ResponseEntity<?> getQuizSchema(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Collections.singletonMap("error", "Authentication required."));
+        }
+        String token = authHeader.substring(7).trim();
+        Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+        if (claims == null || claims.get("sub") == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Collections.singletonMap("error", "Invalid or expired authentication token."));
+        }
+        String authEmail = claims.get("sub").toString().trim().toLowerCase();
+        User caller = userRepository.findByEmail(authEmail).orElse(null);
+        if (caller == null || !"ADMIN".equalsIgnoreCase(caller.getRole())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Collections.singletonMap("error", "Access denied: Administrator privileges required."));
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement()) {
@@ -188,17 +206,33 @@ public class QuizController {
     /**
      * Generates or fetches EXACTLY 10 multiple-choice questions for the specified phase.
      * Crucial security requirement: Correct answers are stored on the backend and NOT returned to client.
+     * Enforces JWT authentication and course ownership verification.
      */
     @GetMapping("/generate")
     public ResponseEntity<?> generateQuiz(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String subject,
             @RequestParam(defaultValue = "1") Integer phaseNumber) {
         try {
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication required: Missing or invalid Authorization header."));
+            }
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication failed: Invalid or expired authentication token."));
+            }
+            String authEmail = claims.get("sub").toString().trim().toLowerCase();
+            User caller = userRepository.findByEmail(authEmail).orElse(null);
+            boolean isFacultyOrAdmin = caller != null && ("FACULTY".equalsIgnoreCase(caller.getRole()) || "ADMIN".equalsIgnoreCase(caller.getRole()));
+
             Long targetCourseId = courseId;
             if (targetCourseId == null && subject != null) {
-                List<Course> matches = courseRepository.findAll().stream()
-                        .filter(c -> c.getTitle().equalsIgnoreCase(subject.trim()) && !c.isDeleted())
+                List<Course> matches = courseRepository.findByUserEmailIgnoreCaseAndDeletedFalse(authEmail).stream()
+                        .filter(c -> c.getTitle().equalsIgnoreCase(subject.trim()))
                         .toList();
                 if (!matches.isEmpty()) {
                     targetCourseId = matches.get(0).getId();
@@ -207,6 +241,13 @@ public class QuizController {
 
             if (targetCourseId == null) {
                 return ResponseEntity.badRequest().body(Collections.singletonMap("error", "Course identifier is required."));
+            }
+
+            Course course = courseRepository.findById(targetCourseId).orElse(null);
+            if (course != null && !isFacultyOrAdmin && course.getUserEmail() != null
+                    && !course.getUserEmail().equalsIgnoreCase(authEmail)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                        "Access denied: You do not own this course."));
             }
 
             List<Map<String, Object>> questions = learningPathService.getOrCreatePhaseQuiz(targetCourseId, phaseNumber);
@@ -219,18 +260,18 @@ public class QuizController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error generating quiz: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error generating quiz."));
         }
     }
 
     // Alias for legacy mobile screens calling /api/main/quiz/generate-dynamic or /dynamic
     @GetMapping({"/generate-dynamic", "/dynamic"})
     public ResponseEntity<?> generateDynamicQuizLegacy(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestParam(required = false) String course,
             @RequestParam(required = false) String topic,
             @RequestParam(defaultValue = "1") Integer phaseNumber) {
-        return generateQuiz(null, course != null ? course : topic, phaseNumber);
+        return generateQuiz(authHeader, null, course != null ? course : topic, phaseNumber);
     }
 
     /**
@@ -306,8 +347,7 @@ public class QuizController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Submission error: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Quiz submission failed."));
         }
     }
 }

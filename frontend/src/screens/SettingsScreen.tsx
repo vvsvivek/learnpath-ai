@@ -18,13 +18,14 @@ import { Colors, Shadows, Radii, Typography, Spacing } from '../styles/theme';
 import { api } from '../services/api';
 
 interface SettingsScreenProps {
+  userData?: any;
   onBack: () => void;
   onLogout: () => void;
 }
 
 type ModalType = 'none' | 'appearance' | 'language' | 'privacy' | 'help' | 'about';
 
-export default function SettingsScreen({ onBack, onLogout }: SettingsScreenProps) {
+export default function SettingsScreen({ userData, onBack, onLogout }: SettingsScreenProps) {
   const [notifications, setNotifications] = useState(true);
   const [appearance, setAppearance] = useState<'Light' | 'Soft Blue' | 'Dark'>('Light');
   const [language, setLanguage] = useState<'English' | 'Telugu' | 'Hindi'>('English');
@@ -51,14 +52,20 @@ export default function SettingsScreen({ onBack, onLogout }: SettingsScreenProps
   const textSecondary = isDark ? '#94a3b8' : Colors.textSecondary;
   const borderColor = isDark ? '#334155' : Colors.border;
 
-  const handleSavePassword = () => {
-    if (newPassword.trim().length < 6) {
-      Alert.alert('Weak Password', 'Please enter at least 6 characters.');
+  const handleSavePassword = async () => {
+    if (newPassword.trim().length < 8) {
+      Alert.alert('Weak Password', 'Please enter at least 8 characters for strong account protection.');
       return;
     }
-    setNewPassword('');
-    setActiveModal('none');
-    Alert.alert('Success', 'Your password has been updated securely.');
+    try {
+      const userToken = userData?.token || api.getAuthToken() || undefined;
+      await api.changePassword(newPassword.trim(), userToken);
+      setNewPassword('');
+      setActiveModal('none');
+      Alert.alert('Success', 'Your password has been encrypted and updated securely.');
+    } catch (err: any) {
+      Alert.alert('Update Failed', err.message || 'Unable to update password right now.');
+    }
   };
 
   const handleSendSupport = () => {
@@ -231,7 +238,8 @@ export default function SettingsScreen({ onBack, onLogout }: SettingsScreenProps
                   style: 'destructive',
                   onPress: async () => {
                     try {
-                      await api.deleteAccount();
+                      const userToken = userData?.token || api.getAuthToken() || undefined;
+                      await api.deleteAccount(userData?.email, userToken);
                       Alert.alert('Account Deleted', 'Your account has been deleted.');
                       onLogout();
                     } catch (e: any) {

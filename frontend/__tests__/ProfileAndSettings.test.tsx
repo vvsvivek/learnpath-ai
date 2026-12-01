@@ -11,6 +11,8 @@ jest.mock('../src/services/api', () => ({
     deleteAccount: jest.fn().mockImplementation(() => Promise.resolve({ success: true })),
     getProfile: jest.fn().mockImplementation(() => Promise.resolve({})),
     updateProfile: jest.fn().mockImplementation(() => Promise.resolve({})),
+    changePassword: jest.fn().mockImplementation(() => Promise.resolve({ success: true })),
+    getAuthToken: jest.fn().mockReturnValue('mock.jwt.token'),
   },
 }));
 
@@ -115,5 +117,59 @@ describe('ProfileScreen and SettingsScreen Module Verification', () => {
     });
 
     expect(onBackMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects short passwords and invokes api.changePassword from Privacy & Security modal', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const changePasswordMock = api.changePassword as jest.Mock;
+    changePasswordMock.mockClear();
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <SafeAreaProvider initialMetrics={testMetrics}>
+          <SettingsScreen userData={{ email: 'student@vrsec.ac.in', token: 'jwt-123' }} onBack={jest.fn()} onLogout={jest.fn()} />
+        </SafeAreaProvider>
+      );
+    });
+
+    const root = renderer!.root;
+    const privacyLabel = root.findAllByProps({ children: 'Privacy & Security' })[0];
+    let privacyTouchable: any = privacyLabel.parent;
+    while (privacyTouchable && typeof privacyTouchable.props.onPress !== 'function') {
+      privacyTouchable = privacyTouchable.parent;
+    }
+    expect(privacyTouchable).toBeDefined();
+
+    await ReactTestRenderer.act(async () => {
+      privacyTouchable.props.onPress();
+    });
+
+    const passwordInput = root.findByProps({ placeholder: 'Enter new password' });
+    const saveText = root.findByProps({ children: 'Save Security Settings' });
+    let saveBtn: any = saveText.parent;
+    while (saveBtn && typeof saveBtn.props.onPress !== 'function') {
+      saveBtn = saveBtn.parent;
+    }
+
+    // Reject passwords under 8 chars
+    await ReactTestRenderer.act(async () => {
+      passwordInput.props.onChangeText('short1');
+    });
+    await ReactTestRenderer.act(async () => {
+      await saveBtn.props.onPress();
+    });
+    expect(changePasswordMock).not.toHaveBeenCalled();
+
+    // Accept strong password >= 8 chars
+    await ReactTestRenderer.act(async () => {
+      passwordInput.props.onChangeText('NewStrongPass99');
+    });
+    await ReactTestRenderer.act(async () => {
+      await saveBtn.props.onPress();
+    });
+    expect(changePasswordMock).toHaveBeenCalledWith('NewStrongPass99', 'jwt-123');
+
+    alertSpy.mockRestore();
   });
 });

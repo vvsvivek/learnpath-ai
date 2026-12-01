@@ -7,7 +7,7 @@ services:
     rootDir: .
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /api/main/dashboard?email=healthcheck
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: PORT
@@ -18,7 +18,13 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: "openai/gpt-oss-120b"
       - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
         sync: false
       - key: BREVO_API_KEY
         sync: false

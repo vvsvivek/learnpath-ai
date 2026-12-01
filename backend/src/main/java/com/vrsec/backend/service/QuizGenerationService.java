@@ -3,6 +3,7 @@ package com.vrsec.backend.service;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -11,10 +12,17 @@ import org.springframework.web.client.RestTemplate;
 public class QuizGenerationService {
 
     private final String LOCAL_AI_URL = "http://localhost:11434/api/generate"; 
+    private final RestTemplate restTemplate;
+
+    public QuizGenerationService() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(15000);
+        this.restTemplate = new RestTemplate(factory);
+    }
 
     @SuppressWarnings("unchecked") 
     public String generateUniqueQuestions(String topic, String course) {
-        RestTemplate restTemplate = new RestTemplate();
 
         String prompt = String.format(
             "You are an expert university examiner teaching '%s'. Generate exactly 5 highly unique, randomized multiple-choice questions for the sub-topic '%s'. " +

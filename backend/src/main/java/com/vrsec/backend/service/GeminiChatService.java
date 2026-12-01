@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -27,8 +28,15 @@ public class GeminiChatService {
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
     private final QuizAttemptRepository quizAttemptRepository;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static RestTemplate createBoundedRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10000);
+        factory.setReadTimeout(25000);
+        return new RestTemplate(factory);
+    }
 
     public GeminiChatService(UserRepository userRepository, CourseRepository courseRepository, QuizAttemptRepository quizAttemptRepository) {
         this.userRepository = userRepository;

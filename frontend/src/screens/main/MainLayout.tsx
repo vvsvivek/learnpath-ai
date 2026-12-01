@@ -131,7 +131,7 @@ export default function MainLayout({
         semester: selectedSem,
         cgpa: cgpaResult.parsed,
         areaOfInterest: selectedInterest,
-      });
+      }, currentUserData?.token);
       const updated = {
         ...currentUserData,
         branch: selectedBranch,
@@ -151,13 +151,21 @@ export default function MainLayout({
   };
 
   const [activeTab, setActiveTab] = useState<string>('Home');
+  const [facultySubTab, setFacultySubTab] = useState<string>('STUDENTS');
   const [activeSubject, setActiveSubject] = useState('Data Structures & Algorithmic Complexity');
+
+  const handleFacultyNavigate = (tab: string, subTab?: string) => {
+    if (subTab) {
+      setFacultySubTab(subTab);
+    }
+    setActiveTab(tab);
+  };
 
   const renderContent = () => {
     if (isFaculty) {
       switch (activeTab) {
         case 'Courses':
-          return <FacultyDashboardScreen userData={currentUserData} />;
+          return <FacultyDashboardScreen userData={currentUserData} initialTab={facultySubTab} />;
         case 'Chat':
           return <ChatScreen userData={currentUserData} activeSubject="Faculty Institutional AI Hub" />;
         case 'Profile':
@@ -186,7 +194,7 @@ export default function MainLayout({
           );
         case 'Home':
         default:
-          return <FacultyHomeScreen userData={currentUserData} onNavigateTab={setActiveTab} />;
+          return <FacultyHomeScreen userData={currentUserData} onNavigateTab={handleFacultyNavigate} />;
       }
     } else {
       switch (activeTab) {

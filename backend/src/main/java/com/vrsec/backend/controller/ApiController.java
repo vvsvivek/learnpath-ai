@@ -73,10 +73,19 @@ public class ApiController {
     // =========================================================================
     // 2. STUDENT DASHBOARD (Real DB records, Dynamic Recommendations)
     // =========================================================================
+    public ResponseEntity<?> getDashboard(String authHeader, String email) {
+        return getDashboard(authHeader, email, null, null, null, null, null);
+    }
+
     @GetMapping({"/dashboard", "/student/dashboard"})
     public ResponseEntity<?> getDashboard(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
-            @RequestParam(required = false) String email) {
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String branch,
+            @RequestParam(required = false) String year,
+            @RequestParam(required = false) String semester,
+            @RequestParam(required = false) Double cgpa,
+            @RequestParam(required = false) String areaOfInterest) {
         try {
             String cleanEmail = email != null ? email.trim().toLowerCase() : "";
 
@@ -128,6 +137,27 @@ public class ApiController {
             User student = userRepository.findByEmail(effectiveTargetEmail)
                     .orElseThrow(() -> new IllegalArgumentException("User not found: " + effectiveTargetEmail));
 
+            // Dynamic Session Cohort Adaptation (honors student branch/year/sem/cgpa overrides)
+            User effectiveStudent = new User();
+            effectiveStudent.setId(student.getId());
+            effectiveStudent.setEmail(student.getEmail());
+            effectiveStudent.setUsername(student.getUsername());
+            effectiveStudent.setRole(student.getRole());
+            effectiveStudent.setIsEmailVerified(student.getIsEmailVerified());
+            effectiveStudent.setAuthProvider(student.getAuthProvider());
+
+            String effBranch = (branch != null && !branch.trim().isEmpty()) ? branch.trim() : student.getBranch();
+            String effYear = (year != null && !year.trim().isEmpty()) ? year.trim() : student.getAcademicYear();
+            String effSem = (semester != null && !semester.trim().isEmpty()) ? semester.trim() : student.getSemester();
+            Double effCgpa = (cgpa != null && cgpa > 0) ? cgpa : student.getCgpa();
+            String effInterest = (areaOfInterest != null && !areaOfInterest.trim().isEmpty()) ? areaOfInterest.trim() : student.getAreaOfInterest();
+
+            effectiveStudent.setBranch(effBranch);
+            effectiveStudent.setAcademicYear(effYear);
+            effectiveStudent.setSemester(effSem);
+            effectiveStudent.setCgpa(effCgpa);
+            effectiveStudent.setAreaOfInterest(effInterest);
+
             List<Course> allCourses = courseRepository != null ? courseRepository.findByUserEmailIgnoreCase(effectiveTargetEmail) : Collections.emptyList();
             if (allCourses == null) allCourses = Collections.emptyList();
             List<Course> activeCourses = allCourses.stream().filter(c -> !c.isDeleted()).collect(Collectors.toList());
@@ -167,13 +197,20 @@ public class ApiController {
                 formattedCourses.add(cmap);
             }
 
-            // Generate personalized recommendations
-            List<Map<String, Object>> recommendations = learningPathService.getPersonalizedRecommendations(student);
-            List<Map<String, Object>> academicRecommendations = learningPathService.getAcademicRecommendations(student);
-            List<Map<String, Object>> interestRecommendations = learningPathService.getInterestRecommendations(student);
+            // Generate personalized recommendations using effective student cohort
+            List<Map<String, Object>> recommendations = learningPathService.getPersonalizedRecommendations(effectiveStudent);
+            List<Map<String, Object>> academicRecommendations = learningPathService.getAcademicRecommendations(effectiveStudent);
+            List<Map<String, Object>> interestRecommendations = learningPathService.getInterestRecommendations(effectiveStudent);
+
+            Map<String, Object> sanitizedProfile = authService.sanitizeUser(student);
+            sanitizedProfile.put("branch", effBranch);
+            sanitizedProfile.put("academicYear", effYear);
+            sanitizedProfile.put("semester", effSem);
+            sanitizedProfile.put("cgpa", effCgpa);
+            sanitizedProfile.put("areaOfInterest", effInterest);
 
             Map<String, Object> response = new HashMap<>();
-            response.put("profile", authService.sanitizeUser(student));
+            response.put("profile", sanitizedProfile);
             response.put("activeCourses", formattedCourses);
             response.put("deletedCourses", deletedCourses);
             response.put("recommendations", recommendations);
@@ -181,13 +218,12 @@ public class ApiController {
             response.put("interestRecommendations", interestRecommendations);
             response.put("weakTopics", weakTopics);
             response.put("totalCompletedCourses", activeCourses.stream().filter(c -> c.getProgress() != null && c.getProgress() == 100).count());
-            response.put("cgpa", student.getCgpa());
+            response.put("cgpa", effCgpa);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(404).body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error loading dashboard: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error loading dashboard."));
         }
     }
 
@@ -271,7 +307,7 @@ public class ApiController {
 
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to retrieve catalogue: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to retrieve course catalogue."));
         }
     }
 
@@ -286,23 +322,22 @@ public class ApiController {
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestBody Map<String, Object> req) {
         try {
-            String authEmail = null;
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                try {
-                    String token = authHeader.substring(7).trim();
-                    Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
-                    if (claims != null && claims.get("sub") != null) {
-                        authEmail = claims.get("sub").toString().trim().toLowerCase();
-                    }
-                } catch (Exception ignored) {}
-            }
-            if ((authEmail == null || authEmail.isEmpty()) && req != null && req.get("email") != null) {
-                authEmail = req.get("email").toString().trim().toLowerCase();
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication required: Missing or invalid Authorization header. A valid bearer token is required."));
             }
 
-            if (authEmail == null || authEmail.isEmpty()) {
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
-                        "Authentication required: Please provide a valid session or email address to enroll or generate learning paths."));
+                        "Authentication failed: Invalid or expired authentication token."));
+            }
+
+            String authEmail = claims.get("sub").toString().trim().toLowerCase();
+            if (authEmail.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication failed: Token missing subject claim."));
             }
 
             final String targetEmail = authEmail;
@@ -411,8 +446,7 @@ public class ApiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to generate learning path: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to generate learning path."));
         }
     }
 
@@ -501,7 +535,7 @@ public class ApiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to submit course request: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to submit course request."));
         }
     }
 
@@ -547,7 +581,7 @@ public class ApiController {
             }
             return ResponseEntity.ok(list);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to retrieve course requests: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to retrieve course requests."));
         }
     }
 
@@ -635,24 +669,40 @@ public class ApiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Approval error: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Course approval failed."));
         }
     }
 
     @GetMapping("/phase/details")
     public ResponseEntity<?> getPhaseDetails(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String subject,
-            @RequestParam(defaultValue = "1") Integer phaseNumber,
-            @RequestParam(required = false) String email) {
+            @RequestParam(defaultValue = "1") Integer phaseNumber) {
         try {
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication required: A valid bearer token is required."));
+            }
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication failed: Invalid or expired authentication token."));
+            }
+            String authEmail = claims.get("sub").toString().trim().toLowerCase();
+            User caller = userRepository.findByEmail(authEmail).orElse(null);
+            boolean isFacultyOrAdmin = caller != null && ("FACULTY".equalsIgnoreCase(caller.getRole())
+                    || "ADMIN".equalsIgnoreCase(caller.getRole())
+                    || (authService != null && authService.isEligibleFacultyEmail(authEmail)));
+
             CoursePhase targetPhase = null;
             if (courseId != null) {
                 targetPhase = phaseRepository.findByCourseIdAndPhaseNumber(courseId, phaseNumber).orElse(null);
             }
             if (targetPhase == null && subject != null) {
-                List<Course> courses = courseRepository.findAll().stream()
-                        .filter(c -> c.getTitle().equalsIgnoreCase(subject.trim()) && !c.isDeleted())
+                List<Course> courses = courseRepository.findByUserEmailIgnoreCaseAndDeletedFalse(authEmail).stream()
+                        .filter(c -> c.getTitle().equalsIgnoreCase(subject.trim()))
                         .toList();
                 if (!courses.isEmpty()) {
                     targetPhase = phaseRepository.findByCourseIdAndPhaseNumber(courses.get(0).getId(), phaseNumber).orElse(null);
@@ -661,6 +711,13 @@ public class ApiController {
 
             if (targetPhase == null) {
                 return ResponseEntity.status(404).body(Collections.singletonMap("error", "Phase details not found."));
+            }
+
+            // Ownership check: students can only view phase details for courses they own
+            if (!isFacultyOrAdmin && targetPhase.getCourse() != null && targetPhase.getCourse().getUserEmail() != null
+                    && !targetPhase.getCourse().getUserEmail().equalsIgnoreCase(authEmail)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                        "Access denied: You do not own this course."));
             }
 
             Map<String, Object> map = new HashMap<>();
@@ -676,7 +733,7 @@ public class ApiController {
             map.put("isCompleted", targetPhase.isCompleted());
             return ResponseEntity.ok(map);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to retrieve phase details."));
         }
     }
 
@@ -714,7 +771,7 @@ public class ApiController {
             }
             return ResponseEntity.status(404).body(Collections.singletonMap("error", "Course not found"));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to update course visibility."));
         }
     }
 
@@ -810,7 +867,7 @@ public class ApiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to update profile."));
         }
     }
 
@@ -822,33 +879,28 @@ public class ApiController {
     }
 
     @Transactional
-    @DeleteMapping({"/profile/delete", "/profile", "/delete-account"})
-    @PostMapping({"/profile/delete", "/profile/delete-account", "/delete-account"})
+    @RequestMapping(value = {"/profile/delete", "/profile/delete-account", "/profile", "/delete-account"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public ResponseEntity<?> deleteAccount(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestBody(required = false) Map<String, Object> reqBody,
             @RequestParam(required = false) String emailParam) {
         try {
-            String authEmail = null;
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                try {
-                    String token = authHeader.substring(7).trim();
-                    Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
-                    if (claims != null && claims.get("sub") != null) {
-                        authEmail = claims.get("sub").toString().trim().toLowerCase();
-                    }
-                } catch (Exception ignored) {}
-            }
-            if ((authEmail == null || authEmail.isEmpty()) && reqBody != null && reqBody.get("email") != null) {
-                authEmail = reqBody.get("email").toString().trim().toLowerCase();
-            }
-            if ((authEmail == null || authEmail.isEmpty()) && emailParam != null && !emailParam.trim().isEmpty()) {
-                authEmail = emailParam.trim().toLowerCase();
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication required: A valid bearer token is required to delete your account."));
             }
 
-            if (authEmail == null || authEmail.isEmpty()) {
+            String token = authHeader.substring(7).trim();
+            Map<String, Object> claims = jwtService.validateAndExtractClaims(token);
+            if (claims == null || claims.get("sub") == null) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
-                        "Authentication required: Please provide a valid session token or email address to delete account."));
+                        "Authentication failed: Invalid or expired authentication token."));
+            }
+
+            String authEmail = claims.get("sub").toString().trim().toLowerCase();
+            if (authEmail.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error",
+                        "Authentication failed: Token missing subject claim."));
             }
 
             final String targetEmail = authEmail;
@@ -895,8 +947,7 @@ public class ApiController {
             resp.put("message", "Account and all associated academic records have been permanently deleted.");
             return ResponseEntity.ok(resp);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to delete account: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to delete account."));
         }
     }
 }

@@ -3,22 +3,30 @@ name: Supabase Read-Only Activity Check & Render Health Monitor
 on:
   schedule:
     # Runs every 3 days at 06:00 UTC to perform a genuine read-only PostgreSQL query
-    # and alert via GitHub Actions failure notification if Supabase or Render is unreachable.
+    # and verify Render backend health & database connectivity.
     - cron: '0 6 */3 * *'
   workflow_dispatch:
+
+permissions: {}
 
 jobs:
   database-and-api-health:
     name: Verify Supabase Read-Only Activity & Backend Readiness
     runs-on: ubuntu-latest
+    timeout-minutes: 8
 
     steps:
       - name: Verify Required Secrets Are Configured
         env:
           HAS_DB_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
+          HAS_RENDER_URL: ${{ secrets.RENDER_BACKEND_URL != '' }}
         run: |
           if [ "$HAS_DB_URL" != "true" ]; then
             echo "::error::Missing required GitHub Actions secret SUPABASE_DB_URL. Set SUPABASE_DB_URL (with sslmode=require) in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ "$HAS_RENDER_URL" != "true" ]; then
+            echo "::error::Missing required GitHub Actions secret RENDER_BACKEND_URL. Set RENDER_BACKEND_URL in Repository Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
@@ -29,18 +37,59 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PGSSLMODE: require
+          PGCONNECT_TIMEOUT: 20
         run: |
+          set -euo pipefail
           echo "Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT 1 AS alive, current_database() AS db, NOW() AT TIME ZONE 'UTC' AS checked_utc;"
+          for attempt in 1 2; do
+            if psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT 1 AS alive, current_database() AS db, NOW() AT TIME ZONE 'UTC' AS checked_utc;"; then
+              exit 0
+            fi
+            echo "PostgreSQL health query attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
+          echo "::error::Supabase PostgreSQL read-only query failed after retries."
+          exit 1
 
-      - name: Verify Render Liveness & DB Readiness Endpoints
+      - name: Verify Render Liveness & DB Readiness Endpoints (Cold-Start Tolerant)
         env:
           RENDER_BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL }}
         run: |
-          TARGET_URL="${RENDER_BACKEND_URL:-https://ai-learning-backend-ztk7.onrender.com}"
-          echo "Probing liveness at $TARGET_URL/api/health (allowing Render cold-start)..."
-          curl --fail --show-error --silent --max-time 90 "$TARGET_URL/api/health"
-          echo ""
+          set -euo pipefail
+          TARGET_URL="${RENDER_BACKEND_URL%/}"
+
+          echo "Probing liveness at $TARGET_URL/api/health (allowing Render Free-tier cold-start up to ~180s)..."
+          HEALTH_OK=false
+          for attempt in 1 2 3 4; do
+            BODY=$(curl --fail --show-error --silent --max-time 60 "$TARGET_URL/api/health" || true)
+            if echo "$BODY" | grep -q '"status":"UP"'; then
+              echo "Liveness OK on attempt $attempt: $BODY"
+              HEALTH_OK=true
+              break
+            fi
+            echo "Attempt $attempt awaiting container wake; retrying in 10s..."
+            sleep 10
+          done
+
+          if [ "$HEALTH_OK" != "true" ]; then
+            echo "::error::Render backend liveness check failed at /api/health."
+            exit 1
+          fi
+
           echo "Probing read-only DB readiness at $TARGET_URL/api/health/db..."
-          curl --fail --show-error --silent --max-time 30 "$TARGET_URL/api/health/db"
-          echo ""
+          DB_OK=false
+          for attempt in 1 2; do
+            DB_BODY=$(curl --fail --show-error --silent --max-time 30 "$TARGET_URL/api/health/db" || true)
+            if echo "$DB_BODY" | grep -q '"database":"UP"'; then
+              echo "DB Readiness OK on attempt $attempt: $DB_BODY"
+              DB_OK=true
+              break
+            fi
+            echo "DB readiness attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
+
+          if [ "$DB_OK" != "true" ]; then
+            echo "::error::Render backend database readiness check failed at /api/health/db."
+            exit 1
+          fi

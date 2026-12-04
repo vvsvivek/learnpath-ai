@@ -44,10 +44,9 @@ public class User {
         updatedAt = LocalDateTime.now();
     }
 
-    // Role helper methods
+    // Role helper methods (strictly server-assigned DB roles; never bypass via email domain)
     public boolean isFaculty() {
-        return "FACULTY".equalsIgnoreCase(role) ||
-               (email != null && (email.toLowerCase().endsWith("@siddhartha.ac.in") || email.equalsIgnoreCase("vivekvaranasi99@gmail.com")));
+        return "FACULTY".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role);
     }
 
     public boolean isEligibleStudent() {

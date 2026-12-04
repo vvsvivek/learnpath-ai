@@ -6,14 +6,21 @@ import com.vrsec.backend.model.EmailOtp;
 import com.vrsec.backend.model.User;
 import com.vrsec.backend.repository.EmailOtpRepository;
 import com.vrsec.backend.repository.UserRepository;
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -29,6 +36,9 @@ import java.util.regex.Pattern;
 @Transactional(noRollbackFor = {IllegalArgumentException.class, EmailDeliveryException.class})
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    private static final String OTP_HASH_PREFIX = "hmac_sha256$";
+
     @Autowired
     private UserRepository userRepository;
 
@@ -40,6 +50,100 @@ public class AuthService {
 
     @Autowired
     private JwtService jwtService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.core.env.Environment environment;
+
+    @Value("${otp.hmac.secret:}")
+    private String configuredOtpHmacSecret;
+
+    @Value("${google.client.id:}")
+    private String googleClientId;
+
+    private volatile byte[] activeOtpHmacKey;
+
+    @PostConstruct
+    public void initOtpHmacKey() {
+        resolveOtpHmacKey();
+    }
+
+    /**
+     * Resolves the dedicated HMAC-SHA256 secret used for OTP hashing.
+     * Production PostgreSQL deployments fail closed unless OTP_HMAC_SECRET (>= 32 chars)
+     * is explicitly configured. Never falls back to JWT_SECRET.
+     */
+    private byte[] resolveOtpHmacKey() {
+        byte[] current = this.activeOtpHmacKey;
+        if (current != null) {
+            return current;
+        }
+        synchronized (this) {
+            if (this.activeOtpHmacKey != null) {
+                return this.activeOtpHmacKey;
+            }
+            String trimmed = configuredOtpHmacSecret != null ? configuredOtpHmacSecret.trim() : "";
+            boolean prodRuntime = JwtService.isProductionPostgresRuntime(environment);
+            if (!trimmed.isEmpty()) {
+                if (prodRuntime && trimmed.length() < 32) {
+                    throw new IllegalStateException(
+                            "CRITICAL SECURITY ERROR: OTP_HMAC_SECRET must be at least 32 characters in production PostgreSQL deployments.");
+                }
+                if (trimmed.length() < 32) {
+                    log.warn("[SECURITY] OTP_HMAC_SECRET is shorter than 32 characters in non-production runtime.");
+                }
+                this.activeOtpHmacKey = trimmed.getBytes(StandardCharsets.UTF_8);
+            } else if (prodRuntime) {
+                throw new IllegalStateException(
+                        "CRITICAL SECURITY ERROR: OTP_HMAC_SECRET environment variable must be configured in production PostgreSQL deployments.");
+            } else {
+                byte[] ephemeral = new byte[32];
+                secureRandom.nextBytes(ephemeral);
+                this.activeOtpHmacKey = ephemeral;
+                log.warn("[SECURITY] OTP_HMAC_SECRET not set in non-production runtime; initialized ephemeral OTP HMAC key.");
+            }
+            return this.activeOtpHmacKey;
+        }
+    }
+
+    public String hashOtp(String email, String otpCode) {
+        if (email == null || otpCode == null) {
+            throw new IllegalArgumentException("Email and OTP code are required for hashing.");
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(resolveOtpHmacKey(), "HmacSHA256"));
+            String input = email.trim().toLowerCase() + ":" + otpCode.trim();
+            byte[] digest = mac.doFinal(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(OTP_HASH_PREFIX.length() + digest.length * 2);
+            hex.append(OTP_HASH_PREFIX);
+            for (byte b : digest) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("Cryptographic OTP hashing failed.", e);
+        }
+    }
+
+    public boolean verifyOtpHash(String cleanEmail, String cleanOtp, String storedCode) {
+        if (cleanEmail == null || cleanOtp == null || storedCode == null || storedCode.isEmpty()) {
+            return false;
+        }
+        if (storedCode.startsWith(OTP_HASH_PREFIX)) {
+            String expectedHash = hashOtp(cleanEmail, cleanOtp);
+            return MessageDigest.isEqual(
+                    storedCode.getBytes(StandardCharsets.UTF_8),
+                    expectedHash.getBytes(StandardCharsets.UTF_8));
+        }
+        // Backward-compatible fallback for any pre-migration 6-digit in-flight OTPs during zero-downtime rollout
+        if (storedCode.matches("^\\d{6}$")) {
+            return MessageDigest.isEqual(
+                    storedCode.getBytes(StandardCharsets.UTF_8),
+                    cleanOtp.getBytes(StandardCharsets.UTF_8));
+        }
+        return false;
+    }
 
     private Clock clock = Clock.systemDefaultZone();
 
@@ -54,6 +158,21 @@ public class AuthService {
     private final SecureRandom secureRandom = new SecureRandom();
     private final RestTemplate restTemplate = createBoundedRestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private static final int EMAIL_LOCK_STRIPES = 256;
+    private final Object[] emailLocks = createLockStripes();
+
+    private static Object[] createLockStripes() {
+        Object[] locks = new Object[EMAIL_LOCK_STRIPES];
+        for (int i = 0; i < locks.length; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
+    }
+
+    private Object lockForEmail(String cleanEmail) {
+        return emailLocks[Math.floorMod(cleanEmail.hashCode(), EMAIL_LOCK_STRIPES)];
+    }
 
     private static final int MAX_FAILED_LOGIN_ATTEMPTS = 5;
     private static final long LOGIN_LOCKOUT_SECONDS = 600L; // 10 minutes
@@ -260,9 +379,8 @@ public class AuthService {
             }
         }
 
-        // P2: 60-second server-side resend cooldown with concurrency protection
-        // Canonical string lock ensures simultaneous requests for the same email are serialized
-        synchronized (cleanEmail.intern()) {
+        // P2: 60-second server-side resend cooldown with bounded striped concurrency lock
+        synchronized (lockForEmail(cleanEmail)) {
             Optional<EmailOtp> latestOtpOpt = otpRepository.findTopByEmailOrderByCreatedAtDesc(cleanEmail);
             if (latestOtpOpt.isPresent()) {
                 EmailOtp latest = latestOtpOpt.get();
@@ -287,11 +405,11 @@ public class AuthService {
                 }
             }
 
-            // Save new OTP in database with 10-minute expiry (deterministic timestamp via Clock)
+            // Save only the keyed HMAC-SHA256 hash in database (plaintext OTP is NEVER stored or logged)
             LocalDateTime now = LocalDateTime.now(clock);
             EmailOtp otpEntity = new EmailOtp();
             otpEntity.setEmail(cleanEmail);
-            otpEntity.setOtpCode(otpCode);
+            otpEntity.setOtpCode(hashOtp(cleanEmail, otpCode));
             otpEntity.setPurpose("VERIFICATION");
             otpEntity.setUsed(false);
             otpEntity.setAttempts(0);
@@ -333,38 +451,48 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid email format. Please provide a valid email address.");
         }
 
-        // Retrieve latest active OTP from database
-        Optional<EmailOtp> otpOpt = otpRepository.findTopByEmailAndUsedFalseOrderByCreatedAtDesc(cleanEmail);
-        if (otpOpt.isEmpty()) {
-            throw new IllegalArgumentException("No active verification code found for this email. Please request a new code.");
+        if (optionalPassword != null && !optionalPassword.trim().isEmpty() && optionalPassword.trim().length() < 8) {
+            throw new IllegalArgumentException("Password must be at least 8 characters long.");
         }
 
-        EmailOtp otpEntity = otpOpt.get();
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (now.isAfter(otpEntity.getExpiresAt())) {
+        synchronized (lockForEmail(cleanEmail)) {
+            // Retrieve latest active OTP from database
+            Optional<EmailOtp> otpOpt = otpRepository.findTopByEmailAndUsedFalseOrderByCreatedAtDesc(cleanEmail);
+            if (otpOpt.isEmpty()) {
+                throw new IllegalArgumentException("No active verification code found for this email. Please request a new code.");
+            }
+
+            EmailOtp otpEntity = otpOpt.get();
+            LocalDateTime now = LocalDateTime.now(clock);
+            if (now.isAfter(otpEntity.getExpiresAt())) {
+                otpEntity.setUsed(true);
+                otpRepository.save(otpEntity);
+                throw new IllegalArgumentException("Verification code has expired. Please request a new code.");
+            }
+
+            if (otpEntity.getAttempts() >= 5) {
+                otpEntity.setUsed(true);
+                otpRepository.save(otpEntity);
+                throw new IllegalArgumentException("Too many incorrect attempts. Please request a new code.");
+            }
+
+            boolean isMatchingCode = verifyOtpHash(cleanEmail, cleanOtp, otpEntity.getOtpCode());
+
+            if (!isMatchingCode) {
+                int updatedAttempts = otpEntity.getAttempts() + 1;
+                otpEntity.setAttempts(updatedAttempts);
+                if (updatedAttempts >= 5) {
+                    otpEntity.setUsed(true);
+                }
+                otpRepository.save(otpEntity);
+                throw new IllegalArgumentException("Invalid verification code. Please check and try again.");
+            }
+
+            // OTP is verified successfully!
             otpEntity.setUsed(true);
             otpRepository.save(otpEntity);
-            throw new IllegalArgumentException("Verification code has expired. Please request a new code.");
+            failedLoginTracker.remove(cleanEmail);
         }
-
-        if (otpEntity.getAttempts() >= 5) {
-            otpEntity.setUsed(true);
-            otpRepository.save(otpEntity);
-            throw new IllegalArgumentException("Too many incorrect attempts. Please request a new code.");
-        }
-
-        boolean isMatchingCode = otpEntity.getOtpCode().equals(cleanOtp);
-
-        if (!isMatchingCode) {
-            otpEntity.setAttempts(otpEntity.getAttempts() + 1);
-            otpRepository.save(otpEntity);
-            throw new IllegalArgumentException("Invalid verification code. Please check and try again.");
-        }
-
-        // OTP is verified successfully!
-        otpEntity.setUsed(true);
-        otpRepository.save(otpEntity);
-        failedLoginTracker.remove(cleanEmail);
 
         Optional<User> userOpt = userRepository.findByEmail(cleanEmail);
 
@@ -426,20 +554,60 @@ public class AuthService {
     }
 
     public Map<String, Object> authenticateWithGoogle(String idTokenString) {
-        try {
-            if (idTokenString == null || idTokenString.trim().isEmpty()) {
-                throw new IllegalArgumentException("Google ID token is required.");
-            }
+        if (googleClientId == null || googleClientId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Google Sign-In is not configured on this server. Please continue with Email OTP.");
+        }
+        if (idTokenString == null || idTokenString.trim().isEmpty()) {
+            throw new IllegalArgumentException("Google ID token is required.");
+        }
 
-            // Verify Google token via Google OAuth tokeninfo endpoint
-            String verifyUrl = "https://oauth2.googleapis.com/tokeninfo?id_token=" + idTokenString.trim();
+        try {
+            // Verify Google token via Google OAuth tokeninfo endpoint with URL encoding
+            String encodedToken = URLEncoder.encode(idTokenString.trim(), StandardCharsets.UTF_8);
+            String verifyUrl = "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodedToken;
             Map<String, Object> googlePayload = restTemplate.getForObject(verifyUrl, Map.class);
 
             if (googlePayload == null || !googlePayload.containsKey("email")) {
                 throw new IllegalArgumentException("Invalid Google token or unable to retrieve email.");
             }
 
+            // Strictly validate email_verified, issuer, expiration, and OAuth audience (aud)
+            Object verifiedObj = googlePayload.get("email_verified");
+            boolean emailVerified = Boolean.TRUE.equals(verifiedObj)
+                    || (verifiedObj != null && "true".equalsIgnoreCase(verifiedObj.toString().trim()));
+            if (!emailVerified) {
+                throw new IllegalArgumentException("Google account email must be verified.");
+            }
+
+            String iss = googlePayload.get("iss") != null ? googlePayload.get("iss").toString().trim() : "";
+            if (!"accounts.google.com".equals(iss) && !"https://accounts.google.com".equals(iss)) {
+                throw new IllegalArgumentException("Invalid Google token issuer.");
+            }
+
+            Object expObj = googlePayload.get("exp");
+            long nowEpoch = Instant.now(clock).getEpochSecond();
+            long expEpoch = expObj instanceof Number ? ((Number) expObj).longValue()
+                    : (expObj != null ? Long.parseLong(expObj.toString().trim()) : 0L);
+            if (expEpoch <= nowEpoch) {
+                throw new IllegalArgumentException("Google ID token has expired.");
+            }
+
+            String aud = googlePayload.get("aud") != null ? googlePayload.get("aud").toString().trim() : "";
+            boolean audienceAllowed = false;
+            for (String allowedAud : googleClientId.split(",")) {
+                if (!allowedAud.trim().isEmpty() && allowedAud.trim().equals(aud)) {
+                    audienceAllowed = true;
+                    break;
+                }
+            }
+            if (!audienceAllowed) {
+                throw new IllegalArgumentException("Google ID token audience does not match this application.");
+            }
+
             String email = ((String) googlePayload.get("email")).toLowerCase().trim();
+            if (!isValidEmail(email)) {
+                throw new IllegalArgumentException("Invalid email address in Google token.");
+            }
             String name = (String) googlePayload.getOrDefault("name", email.split("@")[0]);
 
             String assignedRole = determineRole(email);
@@ -455,9 +623,7 @@ public class AuthService {
                 user.setCgpa(null);
                 user = userRepository.save(user);
             } else {
-                user.setRole(assignedRole);
                 user.setIsEmailVerified(true);
-                user.setAuthProvider("GOOGLE");
                 user = userRepository.save(user);
             }
 
@@ -468,8 +634,10 @@ public class AuthService {
             result.put("user", sanitizeUser(user));
             result.put("role", user.getRole());
             return result;
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Google authentication failed: " + e.getMessage(), e);
+            throw new IllegalArgumentException("Invalid or rejected Google ID token.");
         }
     }
 

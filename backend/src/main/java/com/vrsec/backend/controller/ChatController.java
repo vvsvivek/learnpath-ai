@@ -60,7 +60,7 @@ public class ChatController {
                     .collect(java.util.stream.Collectors.toList());
             return ResponseEntity.ok(sessions);
         } catch (Exception e) {
-            return ResponseEntity.ok(new ArrayList<>());
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load chat sessions."));
         }
     }
 
@@ -148,7 +148,7 @@ public class ChatController {
             }
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.ok(new ArrayList<>());
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load chat history."));
         }
     }
 
@@ -176,6 +176,10 @@ public class ChatController {
             if (effectiveStatus == null || effectiveStatus.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Collections.singletonMap("error", "Status parameter is required."));
             }
+            String normalizedStatus = effectiveStatus.trim().toUpperCase();
+            if (!Set.of("ACTIVE", "ARCHIVED", "COMPLETED", "DELETED").contains(normalizedStatus)) {
+                return ResponseEntity.badRequest().body(Collections.singletonMap("error", "Invalid status. Allowed values: ACTIVE, ARCHIVED, COMPLETED, DELETED."));
+            }
 
             Optional<ChatSession> opt = chatSessionRepository.findById(sessionId);
             if (opt.isEmpty()) {
@@ -188,10 +192,10 @@ public class ChatController {
                         "Access denied: You are not authorized to modify this session."));
             }
 
-            session.setStatus(effectiveStatus.trim().toUpperCase());
+            session.setStatus(normalizedStatus);
             session.setUpdatedAt(LocalDateTime.now());
             chatSessionRepository.save(session);
-            return ResponseEntity.ok(Collections.singletonMap("message", "Session status updated to " + effectiveStatus.trim().toUpperCase()));
+            return ResponseEntity.ok(Collections.singletonMap("message", "Session status updated to " + normalizedStatus));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to update chat session status."));
         }
@@ -307,8 +311,12 @@ public class ChatController {
             }
 
             Long sessionId = null;
-            if (req.get("sessionId") != null) {
-                try { sessionId = Long.valueOf(req.get("sessionId").toString()); } catch (Exception ignored) {}
+            if (req.get("sessionId") != null && !req.get("sessionId").toString().trim().isEmpty()) {
+                try {
+                    sessionId = Long.valueOf(req.get("sessionId").toString().trim());
+                } catch (NumberFormatException ex) {
+                    return ResponseEntity.badRequest().body(Collections.singletonMap("error", "Invalid sessionId format."));
+                }
             }
 
             ChatSession session = null;

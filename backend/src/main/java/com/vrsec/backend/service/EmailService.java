@@ -1,6 +1,8 @@
 package com.vrsec.backend.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,8 @@ import java.util.Map;
 @Service
 public class EmailService {
 
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+
     @Value("${brevo.api.key:}")
     private String brevoApiKey;
 
@@ -36,7 +40,7 @@ public class EmailService {
         if (cleanEmail.isEmpty()) return false;
 
         if (brevoApiKey == null || brevoApiKey.trim().isEmpty() || brevoApiKey.contains("YOUR_")) {
-            System.err.println("[EMAIL SERVICE] BREVO_API_KEY is not configured. Please set BREVO_API_KEY in Render environment variables.");
+            log.error("[EMAIL SERVICE] BREVO_API_KEY is not configured. Set BREVO_API_KEY in environment variables.");
             return false;
         }
 
@@ -84,22 +88,13 @@ public class EmailService {
 
             int code = conn.getResponseCode();
             if (code >= 200 && code < 300) {
-                try (java.io.InputStream is = conn.getInputStream()) {
-                    String respBody = new String(is.readAllBytes());
-                    System.out.println("[EMAIL SERVICE] Brevo API dispatched successfully (Status " + code + "): " + respBody);
-                }
+                log.info("[EMAIL SERVICE] Brevo API dispatched OTP email successfully (HTTP {}).", code);
                 return true;
             } else {
-                String errorBody = "";
-                try (java.io.InputStream es = conn.getErrorStream()) {
-                    if (es != null) {
-                        errorBody = new String(es.readAllBytes());
-                    }
-                } catch (Exception ignored) {}
-                System.err.println("[EMAIL SERVICE] Brevo API responded with error HTTP status " + code + ": " + errorBody);
+                log.error("[EMAIL SERVICE] Brevo API rejected OTP dispatch with HTTP status {}.", code);
             }
         } catch (Exception e) {
-            System.err.println("[EMAIL SERVICE] Failed to dispatch email via Brevo API: " + e.getMessage());
+            log.error("[EMAIL SERVICE] Failed to dispatch email via Brevo API: {}", e.getMessage());
         }
         return false;
     }

@@ -16,7 +16,7 @@ public class EmailOtp {
     private String email;
 
     @JsonIgnore
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 128)
     private String otpCode;
 
     private String purpose = "VERIFICATION";

@@ -33,6 +33,10 @@ public class ApiController {
     @Autowired private JwtService jwtService;
     @Autowired private ApprovedCourseRepository approvedCourseRepository;
     @Autowired private CourseRequestRepository courseRequestRepository;
+    @Autowired(required = false) private ChatSessionRepository chatSessionRepository;
+    @Autowired(required = false) private ChatMessageRepository chatMessageRepository;
+    @Autowired(required = false) private QuizQuestionRepository quizQuestionRepository;
+    @Autowired(required = false) private LearningPathRepository learningPathRepository;
 
     // =========================================================================
     // 1. AUTH COMPATIBILITY ENDPOINTS (For legacy clients calling /api/main/auth)
@@ -50,7 +54,7 @@ public class ApiController {
         } catch (EmailDeliveryException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Collections.singletonMap("error", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("error", "Failed to dispatch verification code."));
         }
     }
 
@@ -65,8 +69,10 @@ public class ApiController {
             String role = req.get("role");
             String mode = req.get("mode");
             return ResponseEntity.ok(authService.verifyOtp(email, otp, username, password, role, mode));
-        } catch (Exception e) {
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("error", "Verification failed."));
         }
     }
 
@@ -117,25 +123,44 @@ public class ApiController {
             User authenticatedUser = userRepository.findByEmail(authEmail)
                     .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found."));
 
-            boolean isFacultyOrAdmin = "FACULTY".equalsIgnoreCase(authenticatedUser.getRole())
-                    || "ADMIN".equalsIgnoreCase(authenticatedUser.getRole())
-                    || (authService != null && authService.isEligibleFacultyEmail(authEmail));
+            boolean isAdmin = "ADMIN".equalsIgnoreCase(authenticatedUser.getRole());
+            boolean isFaculty = "FACULTY".equalsIgnoreCase(authenticatedUser.getRole());
 
-            // Privacy isolation: Students can strictly only view their own dashboard
+            // Privacy & Department Isolation: Students only see themselves; Faculty only see same-department @vrsec.ac.in students
             String targetEmail = authEmail;
-            if (cleanEmail != null && !cleanEmail.isEmpty()) {
-                if (!cleanEmail.equalsIgnoreCase(authEmail)) {
-                    if (!isFacultyOrAdmin) {
-                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
-                                "Access denied: Students can only view their own dashboard. Accessing another student's profile, courses, and quiz records is forbidden."));
-                    }
-                    targetEmail = cleanEmail;
+            User student;
+            if (cleanEmail != null && !cleanEmail.isEmpty() && !cleanEmail.equalsIgnoreCase(authEmail)) {
+                if (!isAdmin && !isFaculty) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                            "Access denied: Students can only view their own dashboard. Accessing another student's profile, courses, and quiz records is forbidden."));
                 }
+                student = userRepository.findByEmail(cleanEmail)
+                        .orElseThrow(() -> new IllegalArgumentException("User not found."));
+                if (!isAdmin) {
+                    if (!"STUDENT".equalsIgnoreCase(student.getRole())
+                            || student.getEmail() == null
+                            || !student.getEmail().toLowerCase().endsWith("@vrsec.ac.in")) {
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                                "Access denied: Faculty can only inspect verified @vrsec.ac.in student dashboards."));
+                    }
+                    String facultyBranchRaw = authenticatedUser.getBranch();
+                    if (facultyBranchRaw == null || facultyBranchRaw.trim().isEmpty() || "GENERAL".equalsIgnoreCase(facultyBranchRaw.trim())) {
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                                "Access denied: Unassigned faculty accounts cannot inspect student dashboards."));
+                    }
+                    String facultyBranch = LearningPathService.normalizeBranch(facultyBranchRaw);
+                    String studentBranch = student.getBranch() != null ? LearningPathService.normalizeBranch(student.getBranch()) : "";
+                    if (!facultyBranch.equalsIgnoreCase(studentBranch)) {
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                                "Access denied: Department isolation restricts faculty to " + facultyBranch + " student dashboards."));
+                    }
+                }
+                targetEmail = cleanEmail;
+            } else {
+                student = authenticatedUser;
             }
 
             final String effectiveTargetEmail = targetEmail;
-            User student = userRepository.findByEmail(effectiveTargetEmail)
-                    .orElseThrow(() -> new IllegalArgumentException("User not found: " + effectiveTargetEmail));
 
             // Dynamic Session Cohort Adaptation (honors student branch/year/sem/cgpa overrides)
             User effectiveStudent = new User();
@@ -231,11 +256,24 @@ public class ApiController {
     // 3. APPROVED COURSE CATALOGUE & SELECTION (NO ARBITRARY COURSES ALLOWED)
     // =========================================================================
 
+    public ResponseEntity<?> getCourseCatalogue(
+            String email,
+            String branch,
+            String year,
+            String semester,
+            String search,
+            String category,
+            String scope) {
+        return getCourseCatalogue(null, email, branch, year, semester, search, category, scope);
+    }
+
     /**
      * Retrieves the approved course catalogue with eligibility filtering and search.
+     * Privacy: Unauthenticated ?email= lookups are ignored to prevent user branch/year enumeration.
      */
     @GetMapping("/catalogue")
     public ResponseEntity<?> getCourseCatalogue(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestParam(required = false) String email,
             @RequestParam(required = false) String branch,
             @RequestParam(required = false) String year,
@@ -248,8 +286,14 @@ public class ApiController {
             List<ApprovedCourse> allActive = approvedCourseRepository.findByActiveTrueOrderByTitleAsc();
 
             User student = null;
-            if (email != null && !email.trim().isEmpty()) {
-                student = userRepository.findByEmail(email.trim().toLowerCase()).orElse(null);
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                Map<String, Object> claims = jwtService.validateAndExtractClaims(authHeader.substring(7).trim());
+                if (claims != null && claims.get("sub") != null) {
+                    String authEmail = claims.get("sub").toString().trim().toLowerCase();
+                    if (email == null || email.trim().isEmpty() || authEmail.equalsIgnoreCase(email.trim())) {
+                        student = userRepository.findByEmail(authEmail).orElse(null);
+                    }
+                }
             }
 
             String sBranch = student != null && student.getBranch() != null ? LearningPathService.normalizeBranch(student.getBranch()) : (branch != null ? LearningPathService.normalizeBranch(branch) : null);
@@ -564,12 +608,11 @@ public class ApiController {
             User caller = userRepository.findByEmail(authEmail)
                     .orElseThrow(() -> new IllegalArgumentException("User not found for authenticated token."));
 
-            boolean isFacultyOrAdmin = "FACULTY".equalsIgnoreCase(caller.getRole())
-                    || "ADMIN".equalsIgnoreCase(caller.getRole())
-                    || (authService != null && authService.isEligibleFacultyEmail(authEmail));
+            boolean isAdmin = "ADMIN".equalsIgnoreCase(caller.getRole());
+            boolean isFaculty = "FACULTY".equalsIgnoreCase(caller.getRole());
 
             List<CourseRequest> list;
-            if (!isFacultyOrAdmin) {
+            if (!isAdmin && !isFaculty) {
                 // Students can strictly only view their own submitted course requests!
                 list = courseRequestRepository.findByStudentEmailIgnoreCaseOrderByCreatedAtDesc(authEmail);
             } else {
@@ -577,6 +620,17 @@ public class ApiController {
                     list = courseRequestRepository.findByStudentEmailIgnoreCaseOrderByCreatedAtDesc(email.trim().toLowerCase());
                 } else {
                     list = courseRequestRepository.findAllByOrderByCreatedAtDesc();
+                }
+                if (!isAdmin) {
+                    String facultyBranchRaw = caller.getBranch();
+                    if (facultyBranchRaw == null || facultyBranchRaw.trim().isEmpty() || "GENERAL".equalsIgnoreCase(facultyBranchRaw.trim())) {
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                                "Access denied: Unassigned faculty accounts cannot inspect student course requests."));
+                    }
+                    String facultyBranch = LearningPathService.normalizeBranch(facultyBranchRaw);
+                    list = list.stream()
+                            .filter(r -> r.getStudentBranch() != null && facultyBranch.equalsIgnoreCase(LearningPathService.normalizeBranch(r.getStudentBranch())))
+                            .collect(Collectors.toList());
                 }
             }
             return ResponseEntity.ok(list);
@@ -636,6 +690,11 @@ public class ApiController {
             CourseRequest cr = courseRequestRepository.findById(requestId)
                     .orElseThrow(() -> new IllegalArgumentException("Course request not found."));
 
+            if (!"PENDING".equalsIgnoreCase(cr.getStatus())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("error", "Course request has already been reviewed with status: " + cr.getStatus()));
+            }
+
             cr.setStatus("APPROVED");
             cr.setReviewedBy(reviewer);
             cr.setReviewedAt(LocalDateTime.now());
@@ -692,9 +751,8 @@ public class ApiController {
             }
             String authEmail = claims.get("sub").toString().trim().toLowerCase();
             User caller = userRepository.findByEmail(authEmail).orElse(null);
-            boolean isFacultyOrAdmin = caller != null && ("FACULTY".equalsIgnoreCase(caller.getRole())
-                    || "ADMIN".equalsIgnoreCase(caller.getRole())
-                    || (authService != null && authService.isEligibleFacultyEmail(authEmail)));
+            boolean isAdmin = caller != null && "ADMIN".equalsIgnoreCase(caller.getRole());
+            boolean isFaculty = caller != null && "FACULTY".equalsIgnoreCase(caller.getRole());
 
             CoursePhase targetPhase = null;
             if (courseId != null) {
@@ -713,11 +771,24 @@ public class ApiController {
                 return ResponseEntity.status(404).body(Collections.singletonMap("error", "Phase details not found."));
             }
 
-            // Ownership check: students can only view phase details for courses they own
-            if (!isFacultyOrAdmin && targetPhase.getCourse() != null && targetPhase.getCourse().getUserEmail() != null
-                    && !targetPhase.getCourse().getUserEmail().equalsIgnoreCase(authEmail)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
-                        "Access denied: You do not own this course."));
+            // Ownership & department isolation check
+            String ownerEmail = targetPhase.getCourse() != null ? targetPhase.getCourse().getUserEmail() : null;
+            boolean isOwner = ownerEmail != null && ownerEmail.equalsIgnoreCase(authEmail);
+            if (!isOwner && !isAdmin) {
+                boolean allowedFaculty = false;
+                if (isFaculty && caller.getBranch() != null && !caller.getBranch().trim().isEmpty()
+                        && !"GENERAL".equalsIgnoreCase(caller.getBranch().trim()) && ownerEmail != null) {
+                    User owner = userRepository.findByEmail(ownerEmail.trim().toLowerCase()).orElse(null);
+                    if (owner != null && "STUDENT".equalsIgnoreCase(owner.getRole())
+                            && owner.getEmail().endsWith("@vrsec.ac.in") && owner.getBranch() != null) {
+                        allowedFaculty = LearningPathService.normalizeBranch(caller.getBranch())
+                                .equalsIgnoreCase(LearningPathService.normalizeBranch(owner.getBranch()));
+                    }
+                }
+                if (!allowedFaculty) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                            "Access denied: You do not own this course."));
+                }
             }
 
             Map<String, Object> map = new HashMap<>();
@@ -907,39 +978,66 @@ public class ApiController {
             User caller = userRepository.findByEmail(targetEmail)
                     .orElseThrow(() -> new IllegalArgumentException("User not found for account: " + targetEmail));
 
-            // 1. Wipe Topic Performance Records
-            try {
-                List<TopicPerformance> performances = topicPerformanceRepository.findByUserId(caller.getId());
-                if (performances != null && !performances.isEmpty()) {
-                    topicPerformanceRepository.deleteAll(performances);
-                }
-            } catch (Exception ignored) {}
+            // 1. Wipe Topic Performance & Quiz Attempt Records
+            List<TopicPerformance> performances = topicPerformanceRepository.findByUserId(caller.getId());
+            if (performances != null && !performances.isEmpty()) {
+                topicPerformanceRepository.deleteAll(performances);
+            }
 
-            // 2. Wipe Quiz Attempts
-            try {
-                List<QuizAttempt> attempts = quizAttemptRepository.findByUserId(caller.getId());
-                if (attempts != null && !attempts.isEmpty()) {
-                    quizAttemptRepository.deleteAll(attempts);
-                }
-            } catch (Exception ignored) {}
+            List<QuizAttempt> attempts = quizAttemptRepository.findByUserId(caller.getId());
+            if (attempts != null && !attempts.isEmpty()) {
+                quizAttemptRepository.deleteAll(attempts);
+            }
 
-            // 3. Wipe User Courses and Phases
-            try {
-                List<Course> userCourses = courseRepository.findByUserEmailIgnoreCase(authEmail);
-                if (userCourses != null) {
-                    for (Course c : userCourses) {
-                        try {
-                            List<CoursePhase> phases = phaseRepository.findByCourseIdOrderByPhaseNumberAsc(c.getId());
-                            if (phases != null && !phases.isEmpty()) {
-                                phaseRepository.deleteAll(phases);
-                            }
-                        } catch (Exception ignored) {}
+            // 2. Wipe User Quiz Questions, Phases, and Courses in child-before-parent FK order
+            List<Course> userCourses = courseRepository.findByUserEmailIgnoreCase(authEmail);
+            if (userCourses != null && !userCourses.isEmpty()) {
+                for (Course c : userCourses) {
+                    if (quizQuestionRepository != null) {
+                        List<QuizQuestion> questions = quizQuestionRepository.findByCourseId(c.getId());
+                        if (questions != null && !questions.isEmpty()) {
+                            quizQuestionRepository.deleteAll(questions);
+                        }
                     }
-                    courseRepository.deleteAll(userCourses);
+                    List<CoursePhase> phases = phaseRepository.findByCourseIdOrderByPhaseNumberAsc(c.getId());
+                    if (phases != null && !phases.isEmpty()) {
+                        phaseRepository.deleteAll(phases);
+                    }
                 }
-            } catch (Exception ignored) {}
+                courseRepository.deleteAll(userCourses);
+            }
 
-            // 4. Delete the User record
+            // 3. Wipe Learning Paths referencing User
+            if (learningPathRepository != null) {
+                List<LearningPath> paths = learningPathRepository.findByStudentId(caller.getId());
+                if (paths != null && !paths.isEmpty()) {
+                    learningPathRepository.deleteAll(paths);
+                }
+            }
+
+            // 4. Wipe Chat Messages before Chat Sessions & Course Requests belonging to the deleted user
+            if (chatSessionRepository != null) {
+                List<ChatSession> sessions = chatSessionRepository.findByUserEmailIgnoreCaseOrderByUpdatedAtDesc(authEmail);
+                if (sessions != null && !sessions.isEmpty()) {
+                    if (chatMessageRepository != null) {
+                        for (ChatSession s : sessions) {
+                            List<ChatMessage> msgs = chatMessageRepository.findBySessionIdOrderByTimestampAsc(s.getId());
+                            if (msgs != null && !msgs.isEmpty()) {
+                                chatMessageRepository.deleteAll(msgs);
+                            }
+                        }
+                    }
+                    chatSessionRepository.deleteAll(sessions);
+                }
+            }
+            if (courseRequestRepository != null) {
+                List<CourseRequest> requests = courseRequestRepository.findByStudentEmailIgnoreCaseOrderByCreatedAtDesc(authEmail);
+                if (requests != null && !requests.isEmpty()) {
+                    courseRequestRepository.deleteAll(requests);
+                }
+            }
+
+            // 5. Delete the User record
             userRepository.delete(caller);
 
             Map<String, Object> resp = new HashMap<>();

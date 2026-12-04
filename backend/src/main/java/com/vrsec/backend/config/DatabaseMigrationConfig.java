@@ -65,6 +65,8 @@ public class DatabaseMigrationConfig implements BeanPostProcessor, PriorityOrder
                 return;
             }
 
+            verifyCompatibleOtpSchema(stmt);
+
             // Step 1: Execute individual idempotent DDL/DML cleanup statements outside PL/pgSQL block
             String[] cleanupSqls = {
                 "ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check",
@@ -151,8 +153,31 @@ public class DatabaseMigrationConfig implements BeanPostProcessor, PriorityOrder
 
             stmt.execute(MIGRATION_SQL);
             log.info("[DB MIGRATION] Relational schema migration completed successfully. All keys and foreign relations aligned to BIGINT.");
+        } catch (IllegalStateException ise) {
+            log.error("[DB MIGRATION] Startup aborted due to incompatible schema: {}", ise.getMessage());
+            throw ise;
         } catch (Exception e) {
             log.error("[DB MIGRATION] Notice: Database schema migration encountered an issue: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Fails closed at startup if PostgreSQL public.email_otps.otp_code is narrower than 128 chars,
+     * preventing Hibernate or OTP writes from running against an unmigrated varchar(10) column.
+     */
+    private void verifyCompatibleOtpSchema(Statement stmt) throws java.sql.SQLException {
+        try (java.sql.ResultSet rs = stmt.executeQuery(
+                "SELECT character_maximum_length FROM information_schema.columns " +
+                "WHERE table_schema = 'public' AND table_name = 'email_otps' AND column_name = 'otp_code'")) {
+            if (rs.next()) {
+                Number maxLen = (Number) rs.getObject(1);
+                if (maxLen != null && maxLen.intValue() < 128) {
+                    throw new IllegalStateException(
+                            "CRITICAL SCHEMA INCOMPATIBILITY: public.email_otps.otp_code is VARCHAR("
+                                    + maxLen.intValue()
+                                    + ") (< 128). Run database/05_otp_hmac_migration.sql after verified backup before starting this backend.");
+                }
+            }
         }
     }
 

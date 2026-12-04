@@ -65,14 +65,34 @@ public class FacultyController {
                     .body(Collections.singletonMap("error", "Authentication failed: Invalid or expired token."));
         }
         boolean isFacultyOrAdmin = "FACULTY".equalsIgnoreCase(caller.getRole())
-                || "ADMIN".equalsIgnoreCase(caller.getRole())
-                || caller.isFaculty();
+                || "ADMIN".equalsIgnoreCase(caller.getRole());
         if (!isFacultyOrAdmin) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Collections.singletonMap("error", "Access denied: Faculty or Administrator privileges are required."));
         }
         if (outCaller != null && outCaller.length > 0) {
             outCaller[0] = caller;
+        }
+        return null;
+    }
+
+    /**
+     * Enforces department-level write isolation: non-ADMIN faculty with an assigned branch
+     * can only publish recommendations, remedial boosters, or assessments to their own branch.
+     */
+    private ResponseEntity<?> checkDepartmentWriteAccess(User caller, String requestedBranch) {
+        if (caller == null || "ADMIN".equalsIgnoreCase(caller.getRole())) {
+            return null;
+        }
+        if (caller.getBranch() != null && !caller.getBranch().trim().isEmpty()
+                && !"GENERAL".equalsIgnoreCase(caller.getBranch().trim())
+                && requestedBranch != null && !requestedBranch.trim().isEmpty()) {
+            String callerBranch = LearningPathService.normalizeBranch(caller.getBranch());
+            String reqBranch = LearningPathService.normalizeBranch(requestedBranch);
+            if (!callerBranch.equalsIgnoreCase(reqBranch)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error",
+                        "Access Restricted: Faculty in " + callerBranch + " cannot publish content to " + reqBranch + "."));
+            }
         }
         return null;
     }
@@ -374,7 +394,7 @@ public class FacultyController {
             }
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to retrieve student list."));
         }
     }
 
@@ -419,12 +439,18 @@ public class FacultyController {
             report.put("quizAttempts", attempts);
             report.put("topicPerformance", weakTopics);
 
-            double avgScore = attempts.isEmpty() ? 0.0 : attempts.stream().mapToDouble(QuizAttempt::getPercentage).average().orElse(0.0);
+            double avgScore = attempts.isEmpty() ? 0.0 : attempts.stream()
+                    .map(QuizAttempt::getPercentage)
+                    .filter(Objects::nonNull)
+                    .mapToDouble(Double::doubleValue)
+                    .average().orElse(0.0);
             report.put("overallAssessmentAverage", Math.round(avgScore * 10.0) / 10.0);
 
             return ResponseEntity.ok(report);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(404).body(Collections.singletonMap("error", "Student not found."));
         } catch (Exception e) {
-            return ResponseEntity.status(404).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load student report."));
         }
     }
 
@@ -456,10 +482,14 @@ public class FacultyController {
             }
             if (caller.getUsername() != null) defaultFacultyName = caller.getUsername();
 
+            String requestedBranch = req.get("branch") != null ? req.get("branch").toString() : null;
+            ResponseEntity<?> branchErr = checkDepartmentWriteAccess(caller, requestedBranch);
+            if (branchErr != null) return branchErr;
+
             SuggestedCourse sc = new SuggestedCourse();
             sc.setTitle(title.trim());
             sc.setDescription((String) req.getOrDefault("description", "Recommended by Department Faculty"));
-            sc.setTargetBranch((String) req.getOrDefault("branch", defaultBranch));
+            sc.setTargetBranch(requestedBranch != null && !requestedBranch.trim().isEmpty() ? LearningPathService.normalizeBranch(requestedBranch) : defaultBranch);
             sc.setTargetYear((String) req.getOrDefault("year", "2nd Year"));
             sc.setTargetSemester((String) req.getOrDefault("semester", "1st Sem"));
             sc.setFacultyName(defaultFacultyName);
@@ -557,7 +587,7 @@ public class FacultyController {
             }
             return ResponseEntity.ok(cohorts);
         } catch (Exception e) {
-            return ResponseEntity.ok(new ArrayList<>());
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Unable to load cohort summary."));
         }
     }
 
@@ -819,7 +849,11 @@ public class FacultyController {
             }
 
             String defaultBranch = caller != null && caller.getBranch() != null ? LearningPathService.normalizeBranch(caller.getBranch()) : "CSE";
-            String targetBranch = (String) req.getOrDefault("targetBranch", defaultBranch);
+            String requestedTargetBranch = req.get("targetBranch") != null ? req.get("targetBranch").toString() : null;
+            ResponseEntity<?> branchErr = checkDepartmentWriteAccess(caller, requestedTargetBranch);
+            if (branchErr != null) return branchErr;
+            String targetBranch = requestedTargetBranch != null && !requestedTargetBranch.trim().isEmpty()
+                    ? LearningPathService.normalizeBranch(requestedTargetBranch) : defaultBranch;
             String targetYear = (String) req.getOrDefault("targetYear", "ALL");
             String targetSemester = (String) req.getOrDefault("targetSemester", "ALL");
             String instructorNote = (String) req.getOrDefault("instructorNote", "Targeted remedial booster assigned by Department Faculty to reinforce foundational concepts.");
@@ -897,8 +931,10 @@ public class FacultyController {
                 "studentEmail", student.getEmail(),
                 "message", "Instructor note transmitted to student's dashboard."
             ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(404).body(Collections.singletonMap("error", "Student not found."));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to send instructor note."));
         }
     }
 
@@ -992,7 +1028,7 @@ public class FacultyController {
             resp.put("questions", questions);
             return ResponseEntity.ok(resp);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to generate quiz preview."));
         }
     }
 
@@ -1012,7 +1048,11 @@ public class FacultyController {
             }
 
             String defaultBranch = caller != null && caller.getBranch() != null ? LearningPathService.normalizeBranch(caller.getBranch()) : "CSE";
-            String branch = (String) req.getOrDefault("branch", defaultBranch);
+            String requestedBranch = req.get("branch") != null ? req.get("branch").toString() : null;
+            ResponseEntity<?> branchErr = checkDepartmentWriteAccess(caller, requestedBranch);
+            if (branchErr != null) return branchErr;
+            String branch = requestedBranch != null && !requestedBranch.trim().isEmpty()
+                    ? LearningPathService.normalizeBranch(requestedBranch) : defaultBranch;
             String year = (String) req.getOrDefault("year", "ALL");
             String semester = (String) req.getOrDefault("semester", "ALL");
             String facultyName = caller != null && caller.getUsername() != null ? caller.getUsername() : "Department Faculty";
@@ -1038,7 +1078,7 @@ public class FacultyController {
                 "message", "Custom assessment published successfully to department students."
             ));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Failed to publish assessment."));
         }
     }
 
@@ -1072,7 +1112,7 @@ public class FacultyController {
                     .collect(Collectors.toList());
 
             double baseAttainment = attempts.isEmpty() ? 74.5 :
-                    attempts.stream().mapToDouble(QuizAttempt::getPercentage).average().orElse(74.5);
+                    attempts.stream().map(QuizAttempt::getPercentage).filter(Objects::nonNull).mapToDouble(Double::doubleValue).average().orElse(74.5);
 
             List<Map<String, Object>> coMatrix = new ArrayList<>();
 
@@ -1135,7 +1175,7 @@ public class FacultyController {
             resp.put("coMatrix", coMatrix);
             return ResponseEntity.ok(resp);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error calculating OBE attainment analytics."));
         }
     }
 
@@ -1182,13 +1222,13 @@ public class FacultyController {
             dossier.put("totalQuizAssessments", attempts.size());
 
             double avgPassRate = attempts.isEmpty() ? 78.4 :
-                    attempts.stream().mapToDouble(QuizAttempt::getPercentage).average().orElse(78.4);
+                    attempts.stream().map(QuizAttempt::getPercentage).filter(Objects::nonNull).mapToDouble(Double::doubleValue).average().orElse(78.4);
             dossier.put("averagePassRate", Math.round(avgPassRate * 10.0) / 10.0);
             dossier.put("complianceAuditStatus", "Compliant - Ready for Board of Studies (BOS) & NBA Audit");
 
             return ResponseEntity.ok(dossier);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Collections.singletonMap("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Collections.singletonMap("error", "Error exporting cohort summary."));
         }
     }
 }

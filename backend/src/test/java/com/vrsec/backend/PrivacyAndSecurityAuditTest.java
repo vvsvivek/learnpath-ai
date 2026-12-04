@@ -3,11 +3,15 @@ package com.vrsec.backend;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrsec.backend.controller.ApiController;
 import com.vrsec.backend.controller.AuthController;
+import com.vrsec.backend.controller.ChatController;
 import com.vrsec.backend.controller.FacultyController;
 import com.vrsec.backend.controller.HealthController;
 import com.vrsec.backend.controller.QuizController;
+import com.vrsec.backend.model.ApprovedCourse;
+import com.vrsec.backend.model.ChatSession;
 import com.vrsec.backend.model.Course;
 import com.vrsec.backend.model.CoursePhase;
+import com.vrsec.backend.model.CourseRequest;
 import com.vrsec.backend.model.EmailOtp;
 import com.vrsec.backend.model.SuggestedCourse;
 import com.vrsec.backend.model.User;
@@ -36,12 +40,15 @@ public class PrivacyAndSecurityAuditTest {
     private ApiController apiController;
     private FacultyController facultyController;
     private QuizController quizController;
+    private ChatController chatController;
     private LearningPathService learningPathService;
 
     private Map<String, User> userDb;
     private Map<Long, Course> courseDb;
     private Map<Long, CoursePhase> phaseDb;
     private Map<Long, SuggestedCourse> suggestedDb;
+    private Map<Long, CourseRequest> requestDb;
+    private List<ApprovedCourse> approvedCourses;
 
     private User studentA;
     private User studentB;
@@ -61,12 +68,21 @@ public class PrivacyAndSecurityAuditTest {
         apiController = new ApiController();
         facultyController = new FacultyController();
         quizController = new QuizController();
+        chatController = new ChatController();
         learningPathService = new LearningPathService();
 
         userDb = new ConcurrentHashMap<>();
         courseDb = new ConcurrentHashMap<>();
         phaseDb = new ConcurrentHashMap<>();
         suggestedDb = new ConcurrentHashMap<>();
+        requestDb = new ConcurrentHashMap<>();
+        approvedCourses = new ArrayList<>();
+        ApprovedCourse cseCourse = new ApprovedCourse("CSE-201", "Data Structures & Algorithmic Complexity", "Desc", "CSE", "2nd Year", "1st Sem", "Intermediate", "6 Weeks", "CORE");
+        cseCourse.setId(1L);
+        approvedCourses.add(cseCourse);
+        ApprovedCourse eceCourse = new ApprovedCourse("ECE-201", "Signals & Systems Analysis", "Desc", "ECE", "2nd Year", "1st Sem", "Intermediate", "5 Weeks", "CORE");
+        eceCourse.setId(2L);
+        approvedCourses.add(eceCourse);
 
         UserRepository userRepository = (UserRepository) Proxy.newProxyInstance(
                 UserRepository.class.getClassLoader(),
@@ -176,6 +192,31 @@ public class PrivacyAndSecurityAuditTest {
                 }
         );
 
+        ApprovedCourseRepository approvedCourseRepository = (ApprovedCourseRepository) Proxy.newProxyInstance(
+                ApprovedCourseRepository.class.getClassLoader(),
+                new Class<?>[]{ApprovedCourseRepository.class},
+                (proxy, method, args) -> {
+                    String m = method.getName();
+                    if ("findByActiveTrueOrderByTitleAsc".equals(m) || "findByActiveTrue".equals(m)) return new ArrayList<>(approvedCourses);
+                    if ("existsByTitleIgnoreCaseAndActiveTrue".equals(m)) return true;
+                    return Collections.emptyList();
+                }
+        );
+
+        CourseRequestRepository courseRequestRepository = (CourseRequestRepository) Proxy.newProxyInstance(
+                CourseRequestRepository.class.getClassLoader(),
+                new Class<?>[]{CourseRequestRepository.class},
+                (proxy, method, args) -> {
+                    String m = method.getName();
+                    if ("findAllByOrderByCreatedAtDesc".equals(m)) return new ArrayList<>(requestDb.values());
+                    if ("findByStudentEmailIgnoreCaseOrderByCreatedAtDesc".equals(m)) {
+                        String em = args[0].toString().toLowerCase();
+                        return requestDb.values().stream().filter(r -> em.equalsIgnoreCase(r.getStudentEmail())).toList();
+                    }
+                    return Collections.emptyList();
+                }
+        );
+
         ReflectionTestUtils.setField(authService, "userRepository", userRepository);
         ReflectionTestUtils.setField(authService, "jwtService", jwtService);
 
@@ -191,6 +232,18 @@ public class PrivacyAndSecurityAuditTest {
         ReflectionTestUtils.setField(apiController, "learningPathService", learningPathService);
         ReflectionTestUtils.setField(apiController, "authService", authService);
         ReflectionTestUtils.setField(apiController, "jwtService", jwtService);
+        ReflectionTestUtils.setField(apiController, "approvedCourseRepository", approvedCourseRepository);
+        ReflectionTestUtils.setField(apiController, "courseRequestRepository", courseRequestRepository);
+
+        ChatSessionRepository chatSessionRepository = (ChatSessionRepository) Proxy.newProxyInstance(
+                ChatSessionRepository.class.getClassLoader(),
+                new Class<?>[]{ChatSessionRepository.class},
+                (proxy, method, args) -> Optional.empty()
+        );
+
+        ReflectionTestUtils.setField(chatController, "userRepository", userRepository);
+        ReflectionTestUtils.setField(chatController, "jwtService", jwtService);
+        ReflectionTestUtils.setField(chatController, "chatSessionRepository", chatSessionRepository);
 
         ReflectionTestUtils.setField(facultyController, "userRepository", userRepository);
         ReflectionTestUtils.setField(facultyController, "courseRepository", courseRepository);
@@ -409,5 +462,93 @@ public class PrivacyAndSecurityAuditTest {
         ResponseEntity<Map<String, Object>> dbRes = health.databaseReadiness();
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, dbRes.getStatusCode());
         assertEquals("UNCONFIGURED", dbRes.getBody().get("database"));
+    }
+
+    @Test
+    @DisplayName("7. Student holding @siddhartha.ac.in or allowlisted email cannot escalate to FACULTY privileges")
+    void testDomainEmailCannotEscalateStudentRoleToFaculty() {
+        User spoofStudent = new User();
+        spoofStudent.setId(50L);
+        spoofStudent.setEmail("student.alias@siddhartha.ac.in");
+        spoofStudent.setUsername("Student With Siddhartha Email");
+        spoofStudent.setRole("STUDENT");
+        spoofStudent.setBranch("CSE");
+        spoofStudent.setIsEmailVerified(true);
+        userDb.put(spoofStudent.getEmail(), spoofStudent);
+
+        assertFalse(spoofStudent.isFaculty(), "Student role must never satisfy User.isFaculty()");
+
+        String spoofToken = "Bearer " + jwtService.generateToken(spoofStudent.getEmail(), "STUDENT", spoofStudent.getId());
+
+        // Must be blocked from FacultyController endpoints (403)
+        assertEquals(HttpStatus.FORBIDDEN, facultyController.getFacultyOverview(spoofToken, "CSE").getStatusCode());
+        // Must be blocked from viewing another student's dashboard (403)
+        assertEquals(HttpStatus.FORBIDDEN, apiController.getDashboard(spoofToken, studentA.getEmail()).getStatusCode());
+        // Must only see own (empty) course requests, never Student B's request
+        CourseRequest reqB = new CourseRequest(studentB.getEmail(), "Bob", "ECE", "2nd Year", "1st Sem", "DSP", "Need it");
+        reqB.setId(10L);
+        requestDb.put(10L, reqB);
+        ResponseEntity<?> crRes = apiController.getCourseRequests(spoofToken, studentB.getEmail());
+        assertEquals(HttpStatus.OK, crRes.getStatusCode());
+        assertTrue(((List<?>) crRes.getBody()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("8. Cross-department isolation across Dashboard, Course Requests, Phase Details, Faculty Writes & Quiz Generation")
+    void testCrossDepartmentIsolationAcrossAllEndpoints() {
+        Course bobCourse = new Course();
+        bobCourse.setId(55L);
+        bobCourse.setTitle("Signals & Systems");
+        bobCourse.setUserEmail(studentB.getEmail());
+        courseDb.put(55L, bobCourse);
+
+        CoursePhase bobPhase = new CoursePhase();
+        bobPhase.setId(77L);
+        bobPhase.setCourse(bobCourse);
+        bobPhase.setPhaseNumber(1);
+        bobPhase.setTitle("Phase 1");
+        phaseDb.put(77L, bobPhase);
+
+        CourseRequest reqB = new CourseRequest(studentB.getEmail(), "Bob", "ECE", "2nd Year", "1st Sem", "VLSI", "Core");
+        reqB.setId(11L);
+        requestDb.put(11L, reqB);
+
+        // CSE Faculty cannot read ECE student dashboard, phase details, or ECE course requests
+        assertEquals(HttpStatus.FORBIDDEN, apiController.getDashboard(facultyToken, studentB.getEmail()).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, apiController.getPhaseDetails(facultyToken, 55L, null, 1).getStatusCode());
+        ResponseEntity<?> crListRes = apiController.getCourseRequests(facultyToken, null);
+        assertEquals(HttpStatus.OK, crListRes.getStatusCode());
+        assertTrue(((List<?>) crListRes.getBody()).isEmpty(), "CSE faculty must not receive ECE course requests");
+
+        // CSE Faculty cannot publish recommendations/remedials/quizzes into ECE department
+        assertEquals(HttpStatus.FORBIDDEN,
+                facultyController.recommendCourse(facultyToken, Map.of("title", "VLSI", "branch", "ECE")).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,
+                facultyController.pushCohortRemedialIntervention(facultyToken, Map.of("topicName", "Signals", "targetBranch", "ECE")).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,
+                facultyController.createFacultyQuiz(facultyToken, Map.of("title", "ECE Midterm", "branch", "ECE")).getStatusCode());
+
+        // Non-owner Faculty cannot mutate/generate quiz questions on Bob's course -> 403
+        assertEquals(HttpStatus.FORBIDDEN, quizController.generateQuiz(facultyToken, 55L, null, 1).getStatusCode());
+    }
+
+    @Test
+    @DisplayName("9. Google OAuth fails closed when unconfigured; Catalogue blocks unauthenticated email branch leak; Chat validates inputs")
+    void testGoogleFailClosedCataloguePrivacyAndChatInputValidation() {
+        // Google OAuth unconfigured -> rejects cleanly with 400 (never 500 or bypass)
+        ResponseEntity<?> googleRes = authController.googleAuth(Map.of("idToken", "unverified-third-party-token"));
+        assertEquals(HttpStatus.BAD_REQUEST, googleRes.getStatusCode());
+
+        // Unauthenticated catalogue request with ?email=bob@vrsec.ac.in (ECE) and no ?branch must NOT filter as ECE!
+        ResponseEntity<?> catRes = apiController.getCourseCatalogue(null, studentB.getEmail(), null, null, null, null, null, "eligible");
+        assertEquals(HttpStatus.OK, catRes.getStatusCode());
+        List<Map<String, Object>> catList = (List<Map<String, Object>>) catRes.getBody();
+        assertEquals(2, catList.size(), "Unauthenticated ?email= must not look up victim user's branch");
+
+        // ChatController rejects malformed sessionId and invalid status values
+        ResponseEntity<?> badSessionRes = chatController.sendMessage(studentAToken, Map.of("sessionId", "not-a-number", "message", "hello"));
+        assertEquals(HttpStatus.BAD_REQUEST, badSessionRes.getStatusCode());
+        ResponseEntity<?> badStatusRes = chatController.updateStatus(studentAToken, 1L, "HACKED_STATE", null);
+        assertEquals(HttpStatus.BAD_REQUEST, badStatusRes.getStatusCode());
     }
 }

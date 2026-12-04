@@ -23,6 +23,7 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,6 +35,7 @@ public class AuthServiceTest {
     private Map<String, User> userDb;
     private List<EmailOtp> otpDb;
     private AtomicBoolean emailDispatchSuccess;
+    private AtomicReference<String> lastDispatchedOtp;
 
     private Instant baseInstant;
     private ZoneId zoneId;
@@ -47,6 +49,7 @@ public class AuthServiceTest {
         userDb = new ConcurrentHashMap<>();
         otpDb = new CopyOnWriteArrayList<>();
         emailDispatchSuccess = new AtomicBoolean(true);
+        lastDispatchedOtp = new AtomicReference<>();
 
         zoneId = ZoneId.systemDefault();
         baseInstant = Instant.parse("2026-11-11T12:00:00Z");
@@ -117,6 +120,7 @@ public class AuthServiceTest {
         EmailService testEmailService = new EmailService() {
             @Override
             public boolean sendOtpEmail(String recipientEmail, String otpCode) {
+                lastDispatchedOtp.set(otpCode);
                 return emailDispatchSuccess.get();
             }
         };
@@ -149,9 +153,12 @@ public class AuthServiceTest {
         Map<String, Object> otpRes = authService.sendOtp(email, "STUDENT", "REGISTER");
         assertTrue((Boolean) otpRes.get("success"));
 
-        // Retrieve generated OTP
         EmailOtp otp = otpDb.get(otpDb.size() - 1);
-        Map<String, Object> verifyRes = authService.verifyOtp(email, otp.getOtpCode(), "John Student", null, "STUDENT", "REGISTER");
+        String sentCode = lastDispatchedOtp.get();
+        assertNotNull(sentCode);
+        assertTrue(otp.getOtpCode().startsWith("hmac_sha256$"), "DB must store keyed HMAC digest, not plaintext OTP");
+        assertNotEquals(sentCode, otp.getOtpCode());
+        Map<String, Object> verifyRes = authService.verifyOtp(email, sentCode, "John Student", null, "STUDENT", "REGISTER");
 
         assertNotNull(verifyRes);
         assertEquals("STUDENT", verifyRes.get("role"));
@@ -169,7 +176,7 @@ public class AuthServiceTest {
         assertTrue((Boolean) otpRes.get("success"));
 
         EmailOtp otp = otpDb.get(otpDb.size() - 1);
-        Map<String, Object> verifyRes = authService.verifyOtp(email, otp.getOtpCode(), "VRSEC Student", null, "STUDENT", "REGISTER");
+        Map<String, Object> verifyRes = authService.verifyOtp(email, lastDispatchedOtp.get(), "VRSEC Student", null, "STUDENT", "REGISTER");
 
         assertNotNull(verifyRes);
         assertEquals("STUDENT", verifyRes.get("role"));
@@ -184,7 +191,7 @@ public class AuthServiceTest {
         assertTrue((Boolean) otpRes.get("success"));
 
         EmailOtp otp = otpDb.get(otpDb.size() - 1);
-        Map<String, Object> verifyRes = authService.verifyOtp(email, otp.getOtpCode(), "Outlook Learner", null, "STUDENT", "REGISTER");
+        Map<String, Object> verifyRes = authService.verifyOtp(email, lastDispatchedOtp.get(), "Outlook Learner", null, "STUDENT", "REGISTER");
 
         assertNotNull(verifyRes);
         assertEquals("STUDENT", verifyRes.get("role"));
@@ -199,7 +206,7 @@ public class AuthServiceTest {
         assertTrue((Boolean) otpRes.get("success"));
 
         EmailOtp otp = otpDb.get(otpDb.size() - 1);
-        Map<String, Object> verifyRes = authService.verifyOtp(email, otp.getOtpCode(), "Dr. HOD", null, "FACULTY", "REGISTER");
+        Map<String, Object> verifyRes = authService.verifyOtp(email, lastDispatchedOtp.get(), "Dr. HOD", null, "FACULTY", "REGISTER");
 
         assertNotNull(verifyRes);
         assertEquals("FACULTY", verifyRes.get("role"));
@@ -214,7 +221,7 @@ public class AuthServiceTest {
         assertTrue((Boolean) otpRes.get("success"));
 
         EmailOtp otp = otpDb.get(otpDb.size() - 1);
-        Map<String, Object> verifyRes = authService.verifyOtp(email, otp.getOtpCode(), "Prof. Vivek", null, "FACULTY", "REGISTER");
+        Map<String, Object> verifyRes = authService.verifyOtp(email, lastDispatchedOtp.get(), "Prof. Vivek", null, "FACULTY", "REGISTER");
 
         assertNotNull(verifyRes);
         assertEquals("FACULTY", verifyRes.get("role"));
@@ -614,5 +621,118 @@ public class AuthServiceTest {
         student.setIsEmailVerified(true);
         assertFalse(authService.isAuthorizedCourseApprover(student, student.getEmail()),
                 "Student accounts must NEVER be authorized to approve courses");
+    }
+
+    @Test
+    void test14_VerifyOtpEnforcesWeakPasswordPolicyAndAttemptCap() {
+        String email = "weakpass.student@vrsec.ac.in";
+        authService.sendOtp(email, "STUDENT", "REGISTER");
+        EmailOtp otp = otpDb.get(otpDb.size() - 1);
+        String dispatched = lastDispatchedOtp.get();
+
+        // Weak optional password (< 8 chars) rejected without consuming OTP
+        IllegalArgumentException weakEx = assertThrows(IllegalArgumentException.class, () ->
+                authService.verifyOtp(email, dispatched, "Student", "short", "STUDENT", "REGISTER"));
+        assertTrue(weakEx.getMessage().contains("at least 8 characters"));
+        assertFalse(otp.isUsed());
+
+        // 5 incorrect OTP guesses mark OTP used
+        for (int i = 0; i < 5; i++) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    authService.verifyOtp(email, "000000", "Student", null));
+        }
+        assertTrue(otp.isUsed(), "OTP must be invalidated on 5th failed attempt");
+    }
+
+    @Test
+    void test15_OtpHmacStorageRejectsPlaintextInjectionAndPreservesMigrationCompat() throws Exception {
+        // Entity column length must support full hmac_sha256$<64-hex> hashes
+        jakarta.persistence.Column col = EmailOtp.class.getDeclaredField("otpCode").getAnnotation(jakarta.persistence.Column.class);
+        assertNotNull(col);
+        assertTrue(col.length() >= 128, "EmailOtp.otpCode column length must be >= 128 for HMAC hashes");
+
+        // HMAC hash bound to email cannot verify for a different email
+        ReflectionTestUtils.setField(authService, "configuredOtpHmacSecret", "DedicatedProductionOtpSecretKey2026!");
+        ReflectionTestUtils.setField(authService, "activeOtpHmacKey", null);
+        String hashA = authService.hashOtp("alice@vrsec.ac.in", "424242");
+        assertTrue(hashA.startsWith("hmac_sha256$"));
+        assertEquals(76, hashA.length());
+        assertTrue(authService.verifyOtpHash("alice@vrsec.ac.in", "424242", hashA));
+        assertFalse(authService.verifyOtpHash("bob@vrsec.ac.in", "424242", hashA), "HMAC must be bound to recipient email");
+        assertFalse(authService.verifyOtpHash("alice@vrsec.ac.in", hashA, hashA), "Raw hash submitted as OTP input must fail");
+
+        // Concurrent brute-force verifyOtp attempts cannot exceed 5 guesses
+        String victim = "race.victim@vrsec.ac.in";
+        authService.sendOtp(victim, "STUDENT", "REGISTER");
+        EmailOtp victimOtp = otpDb.get(otpDb.size() - 1);
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        List<Callable<Boolean>> guesses = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            final String code = String.format("%06d", i + 1);
+            guesses.add(() -> {
+                try {
+                    authService.verifyOtp(victim, code, "Victim", null);
+                    return true;
+                } catch (IllegalArgumentException e) {
+                    return false;
+                }
+            });
+        }
+        List<Future<Boolean>> results = pool.invokeAll(guesses);
+        pool.shutdown();
+        for (Future<Boolean> f : results) {
+            assertFalse(f.get());
+        }
+        assertTrue(victimOtp.getAttempts() <= 5, "Attempts must be capped at 5 under concurrency");
+        assertTrue(victimOtp.isUsed());
+    }
+
+    @Test
+    void test16_FailsClosedInProductionPostgresWithoutDedicatedOtpHmacSecret() throws Exception {
+        // Verify AuthService has zero JWT_SECRET fallback field
+        assertThrows(NoSuchFieldException.class, () -> AuthService.class.getDeclaredField("configuredJwtSecret"));
+
+        org.springframework.mock.env.MockEnvironment prodEnv = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres");
+
+        AuthService missingHmac = new AuthService();
+        ReflectionTestUtils.setField(missingHmac, "configuredOtpHmacSecret", "");
+        ReflectionTestUtils.setField(missingHmac, "environment", prodEnv);
+        assertThrows(IllegalStateException.class, missingHmac::initOtpHmacKey);
+
+        AuthService shortHmac = new AuthService();
+        ReflectionTestUtils.setField(shortHmac, "configuredOtpHmacSecret", "short-hmac-secret");
+        ReflectionTestUtils.setField(shortHmac, "environment", prodEnv);
+        assertThrows(IllegalStateException.class, shortHmac::initOtpHmacKey);
+
+        AuthService validHmac = new AuthService();
+        ReflectionTestUtils.setField(validHmac, "configuredOtpHmacSecret", "DedicatedProductionOtpSecretKey2026_32PlusChars!");
+        ReflectionTestUtils.setField(validHmac, "environment", prodEnv);
+        validHmac.initOtpHmacKey();
+        String hmacHash = validHmac.hashOtp("prod.student@vrsec.ac.in", "654321");
+        assertTrue(validHmac.verifyOtpHash("prod.student@vrsec.ac.in", "654321", hmacHash));
+    }
+
+    @Test
+    void test17_DatabaseMigrationConfigFailsClosedOnIncompatibleOtpSchema() throws Exception {
+        com.vrsec.backend.config.DatabaseMigrationConfig config = new com.vrsec.backend.config.DatabaseMigrationConfig();
+        javax.sql.DataSource ds = org.mockito.Mockito.mock(javax.sql.DataSource.class);
+        java.sql.Connection conn = org.mockito.Mockito.mock(java.sql.Connection.class);
+        java.sql.DatabaseMetaData meta = org.mockito.Mockito.mock(java.sql.DatabaseMetaData.class);
+        java.sql.Statement stmt = org.mockito.Mockito.mock(java.sql.Statement.class);
+        java.sql.ResultSet rs = org.mockito.Mockito.mock(java.sql.ResultSet.class);
+
+        org.mockito.Mockito.when(ds.getConnection()).thenReturn(conn);
+        org.mockito.Mockito.when(conn.getMetaData()).thenReturn(meta);
+        org.mockito.Mockito.when(meta.getDatabaseProductName()).thenReturn("PostgreSQL");
+        org.mockito.Mockito.when(conn.createStatement()).thenReturn(stmt);
+        org.mockito.Mockito.when(stmt.executeQuery(org.mockito.ArgumentMatchers.anyString())).thenReturn(rs);
+        org.mockito.Mockito.when(rs.next()).thenReturn(true);
+        org.mockito.Mockito.when(rs.getObject(1)).thenReturn(10);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> config.postProcessAfterInitialization(ds, "dataSource"));
+        assertTrue(ex.getMessage().contains("CRITICAL SCHEMA INCOMPATIBILITY"));
+        org.mockito.Mockito.verify(stmt, org.mockito.Mockito.never()).execute(org.mockito.ArgumentMatchers.anyString());
     }
 }

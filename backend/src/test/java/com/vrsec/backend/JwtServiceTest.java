@@ -45,6 +45,28 @@ public class JwtServiceTest {
     }
 
     @Test
+    void testRejectsNoneAlgAndMissingExpirationTokens() {
+        // Unsigned alg:none header must fail
+        String noneHeader = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"none\",\"typ\":\"JWT\"}".getBytes());
+        String validPayload = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"sub\":\"admin@siddhartha.ac.in\",\"role\":\"ADMIN\",\"exp\":9999999999}".getBytes());
+        assertNull(jwtService.validateAndExtractClaims(noneHeader + "." + validPayload + "."));
+        assertNull(jwtService.validateAndExtractClaims(noneHeader + "." + validPayload + ".fake"));
+
+        // Even with valid HMAC over a header claiming alg=none or payload missing exp, reject!
+        JwtService helper = new JwtService();
+        ReflectionTestUtils.setField(helper, "configuredSecret", testSecret);
+        helper.init();
+        String forgedSubMissingExp = helper.generateToken("admin@siddhartha.ac.in", "ADMIN", 99L);
+        String[] parts = forgedSubMissingExp.split("\\.");
+        assertEquals(3, parts.length);
+        assertNotNull(jwtService.validateAndExtractClaims(forgedSubMissingExp));
+        assertNull(jwtService.validateAndExtractClaims(parts[0] + "." + java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"sub\":\"x@vrsec.ac.in\"}".getBytes()) + "." + parts[2]));
+    }
+
+    @Test
     void testEphemeralKeyFallbackWhenSecretNotProvided() {
         JwtService ephemeralJwt = new JwtService();
         ReflectionTestUtils.setField(ephemeralJwt, "configuredSecret", "");
@@ -55,5 +77,27 @@ public class JwtServiceTest {
         Map<String, Object> claims = ephemeralJwt.validateAndExtractClaims(token);
         assertNotNull(claims);
         assertEquals("test@vrsec.ac.in", claims.get("sub"));
+    }
+
+    @Test
+    void testFailsClosedInProductionPostgresWithoutStrongJwtSecret() {
+        org.springframework.mock.env.MockEnvironment prodEnv = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres");
+
+        JwtService missingSecretJwt = new JwtService();
+        ReflectionTestUtils.setField(missingSecretJwt, "configuredSecret", "");
+        ReflectionTestUtils.setField(missingSecretJwt, "environment", prodEnv);
+        assertThrows(IllegalStateException.class, missingSecretJwt::init);
+
+        JwtService shortSecretJwt = new JwtService();
+        ReflectionTestUtils.setField(shortSecretJwt, "configuredSecret", "too-short-secret");
+        ReflectionTestUtils.setField(shortSecretJwt, "environment", prodEnv);
+        assertThrows(IllegalStateException.class, shortSecretJwt::init);
+
+        JwtService strongSecretJwt = new JwtService();
+        ReflectionTestUtils.setField(strongSecretJwt, "configuredSecret", testSecret);
+        ReflectionTestUtils.setField(strongSecretJwt, "environment", prodEnv);
+        strongSecretJwt.init();
+        assertNotNull(strongSecretJwt.generateToken("prod@vrsec.ac.in", "STUDENT", 9L));
     }
 }

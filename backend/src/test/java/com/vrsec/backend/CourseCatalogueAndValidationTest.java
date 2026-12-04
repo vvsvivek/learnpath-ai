@@ -911,10 +911,14 @@ public class CourseCatalogueAndValidationTest {
         ResponseEntity<?> resOwnDashboard = apiController.getDashboard(studentAToken, "student.a@vrsec.ac.in");
         assertEquals(HttpStatus.OK, resOwnDashboard.getStatusCode(), "Student A can access own dashboard (200 OK)");
 
-        // 6. Faculty inspecting Student B's dashboard -> 200 OK
+        // 6. CSE Faculty inspecting same-department CSE Student A's dashboard -> 200 OK
         String facultyToken = "Bearer " + jwtService.generateToken("hod.cse@siddhartha.ac.in", "FACULTY", 99L);
-        ResponseEntity<?> resFacultyDashboard = apiController.getDashboard(facultyToken, "student.b@vrsec.ac.in");
-        assertEquals(HttpStatus.OK, resFacultyDashboard.getStatusCode(), "Authorized faculty can view student dashboard for academic advising");
+        ResponseEntity<?> resFacultySameDept = apiController.getDashboard(facultyToken, "student.a@vrsec.ac.in");
+        assertEquals(HttpStatus.OK, resFacultySameDept.getStatusCode(), "Authorized faculty can view same-department student dashboard for academic advising");
+
+        // 6b. CSE Faculty attempting to inspect cross-department ECE Student B's dashboard -> 403 Forbidden!
+        ResponseEntity<?> resFacultyCrossDept = apiController.getDashboard(facultyToken, "student.b@vrsec.ac.in");
+        assertEquals(HttpStatus.FORBIDDEN, resFacultyCrossDept.getStatusCode(), "Department isolation must block CSE faculty from ECE student dashboards");
 
         // 7. Student A attempting to retrieve Student B's course requests
         CourseRequest crB = new CourseRequest("student.b@vrsec.ac.in", "Student B", "ECE", "2nd Year", "1st Sem", "Nanoelectronics", "Research");

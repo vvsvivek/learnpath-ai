@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 import Svg, {
   Path,
   Rect,
@@ -8,6 +8,7 @@ import Svg, {
   Defs,
   LinearGradient,
   Stop,
+  Ellipse,
 } from 'react-native-svg';
 import { Colors } from '../styles/theme';
 
@@ -17,9 +18,198 @@ interface IllustrationProps {
 }
 
 /**
- * Premium Human-Designed Educational Vector Illustration:
- * A student walking briskly while carrying a stack of books,
- * surrounded by gentle educational elements (floating spark, graduation cap, analytics card).
+ * Animated Vector Illustration:
+ * A student sitting calmly surrounded by stacks of textbooks and an open glowing study book,
+ * with smooth breathing / floating study animations.
+ */
+export const SittingStudentStudyingIllustration: React.FC<IllustrationProps> = ({
+  width = 280,
+  height = 220,
+}) => {
+  const floatAnim = useRef(new Animated.Value(0)).current;
+  const sparkleAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatAnim, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    const sparkleLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sparkleAnim, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(sparkleAnim, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    floatLoop.start();
+    sparkleLoop.start();
+    return () => {
+      floatLoop.stop();
+      sparkleLoop.stop();
+    };
+  }, [floatAnim, sparkleAnim]);
+
+  const studentTranslateY = floatAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -5],
+  });
+
+  const haloScale = sparkleAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1.04],
+  });
+
+  return (
+    <View style={[styles.container, { width, height }]}>
+      {/* Ambient Animated Background Glow Behind Seated Student */}
+      <Animated.View
+        style={[
+          styles.sittingHalo,
+          {
+            width: Math.min(width, height) * 0.86,
+            height: Math.min(width, height) * 0.86,
+            borderRadius: Math.min(width, height) * 0.43,
+            transform: [{ scale: haloScale }],
+          },
+        ]}
+      />
+
+      {/* Base Ground Shadow + Surrounding Stacks of Books */}
+      <Svg width={width} height={height} viewBox="0 0 320 240" fill="none" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="floorGlow" x1="0" y1="0" x2="320" y2="240" gradientUnits="userSpaceOnUse">
+            <Stop offset="0%" stopColor="#DBEAFE" stopOpacity="0.65" />
+            <Stop offset="100%" stopColor="#EFF6FF" stopOpacity="0.2" />
+          </LinearGradient>
+        </Defs>
+
+        {/* Soft Ground Mat */}
+        <Ellipse cx="160" cy="206" rx="132" ry="16" fill="url(#floorGlow)" />
+        <Ellipse cx="160" cy="205" rx="95" ry="9" fill="#CBD5E1" opacity="0.4" />
+
+        {/* LEFT STACK OF BOOKS (3 stacked books beside the student) */}
+        <G transform="translate(26, 168)">
+          <Rect x="0" y="24" width="54" height="12" rx="4" fill="#1E3A8A" />
+          <Rect x="4" y="26" width="44" height="8" rx="2" fill="#FFFFFF" opacity="0.85" />
+          <Rect x="3" y="13" width="48" height="11" rx="4" fill="#3B82F6" />
+          <Rect x="7" y="15" width="38" height="7" rx="2" fill="#FFFFFF" opacity="0.9" />
+          <Rect x="6" y="2" width="42" height="11" rx="4" fill="#F59E0B" />
+          <Rect x="10" y="4" width="32" height="7" rx="2" fill="#FFFBEB" />
+        </G>
+
+        {/* FAR LEFT LEANING BOOK */}
+        <G transform="translate(18, 144) rotate(-14)">
+          <Rect x="0" y="0" width="12" height="36" rx="3" fill="#0284C7" />
+          <Rect x="3" y="5" width="6" height="24" rx="1" fill="#BAE6FD" />
+        </G>
+
+        {/* RIGHT STACK OF BOOKS (4 stacked books + coffee cup/lamp accent) */}
+        <G transform="translate(238, 158)">
+          <Rect x="0" y="34" width="58" height="12" rx="4" fill="#0F172A" />
+          <Rect x="4" y="36" width="48" height="8" rx="2" fill="#E2E8F0" />
+          <Rect x="4" y="22" width="52" height="12" rx="4" fill="#2563EB" />
+          <Rect x="8" y="24" width="42" height="8" rx="2" fill="#FFFFFF" opacity="0.9" />
+          <Rect x="2" y="10" width="50" height="12" rx="4" fill="#10B981" />
+          <Rect x="6" y="12" width="40" height="8" rx="2" fill="#ECFDF5" />
+          <Rect x="8" y="0" width="38" height="10" rx="3.5" fill="#F59E0B" />
+        </G>
+
+        {/* FOREGROUND OPEN BOOK ON FLOOR */}
+        <G transform="translate(95, 193)">
+          <Path d="M0 8 Q30 -2 65 8 Q100 -2 130 8 L124 20 Q95 12 65 18 Q35 12 6 20 Z" fill="#FFFFFF" stroke="#93C5FD" strokeWidth="1.5" />
+          <Path d="M65 8 L65 18" stroke="#3B82F6" strokeWidth="1.8" />
+        </G>
+
+        {/* FLOATING ACADEMIC ICONS */}
+        <G transform="translate(46, 48)">
+          <Rect x="0" y="0" width="38" height="38" rx="12" fill="#FFFFFF" />
+          <Path d="M12 19 L17 14 M12 19 L17 24 M26 19 L21 14 M26 19 L21 24" stroke="#3B82F6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </G>
+        <G transform="translate(238, 44)">
+          <Rect x="0" y="0" width="40" height="40" rx="12" fill="#FFFFFF" />
+          <Path d="M9 20 L20 14 L31 20 L20 26 Z" fill="#2563EB" />
+          <Path d="M14 23 L14 27 C14 29 26 29 26 27 L26 23" stroke="#1E3A8A" strokeWidth="1.6" fill="none" />
+        </G>
+        <Path d="M214 96 L216 101 L221 103 L216 105 L214 110 L212 105 L207 103 L212 101 Z" fill="#F59E0B" />
+        <Path d="M102 88 L104 92 L108 94 L104 96 L102 100 L100 96 L96 94 L100 92 Z" fill="#3B82F6" />
+      </Svg>
+
+      {/* ANIMATED SITTING STUDENT HOLDING OPEN STUDY BOOK */}
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: studentTranslateY }] }]}>
+        <Svg width={width} height={height} viewBox="0 0 320 240" fill="none">
+          <Defs>
+            <LinearGradient id="hoodieBlue" x1="120" y1="90" x2="200" y2="175" gradientUnits="userSpaceOnUse">
+              <Stop offset="0%" stopColor="#2563EB" />
+              <Stop offset="100%" stopColor="#1E3A8A" />
+            </LinearGradient>
+          </Defs>
+
+          {/* Cross-legged Sitting Jeans / Lower Body */}
+          <Path d="M124 166 C106 168 96 184 116 192 L160 194 L204 192 C224 184 214 168 196 166 Z" fill="#0F172A" />
+          <Path d="M116 182 Q160 194 204 182" stroke="#1E293B" strokeWidth="4" strokeLinecap="round" fill="none" />
+          {/* Sneakers tucked neatly */}
+          <Ellipse cx="113" cy="190" rx="10" ry="6" fill="#334155" />
+          <Ellipse cx="207" cy="190" rx="10" ry="6" fill="#334155" />
+
+          {/* Seated Student Torso / Cozy Royal Blue Hoodie */}
+          <Path d="M132 108 C134 98 186 98 188 108 L196 166 C196 172 124 172 124 166 Z" fill="url(#hoodieBlue)" />
+          {/* Collar Detail */}
+          <Path d="M148 104 Q160 116 172 104" stroke="#93C5FD" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+
+          {/* Student Neck & Head (Focused Happy Expression) */}
+          <Rect x="153" y="88" width="14" height="16" rx="6" fill="#FDBA74" />
+          <Circle cx="160" cy="73" r="19" fill="#FDBA74" />
+          {/* Hair */}
+          <Path d="M141 72 C141 53 179 51 179 70 C176 62 147 61 141 72 Z" fill="#0F172A" />
+          {/* Glasses & Smile */}
+          <Circle cx="152" cy="74" r="4.5" stroke="#1E3A8A" strokeWidth="1.6" fill="#FFFFFF" fillOpacity="0.25" />
+          <Circle cx="168" cy="74" r="4.5" stroke="#1E3A8A" strokeWidth="1.6" fill="#FFFFFF" fillOpacity="0.25" />
+          <Path d="M156.5 74 L163.5 74" stroke="#1E3A8A" strokeWidth="1.4" />
+          <Path d="M155 83 Q160 87 165 83" stroke="#9A3412" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+
+          {/* Arms Holding Open Textbook in Lap */}
+          <Path d="M133 116 C118 134 124 152 138 154" stroke="#1D4ED8" strokeWidth="11" strokeLinecap="round" fill="none" />
+          <Path d="M187 116 C202 134 196 152 182 154" stroke="#1D4ED8" strokeWidth="11" strokeLinecap="round" fill="none" />
+          <Circle cx="137" cy="154" r="5" fill="#FDBA74" />
+          <Circle cx="183" cy="154" r="5" fill="#FDBA74" />
+
+          {/* Open Glowing Book Held While Reading */}
+          <G transform="translate(132, 136)">
+            <Path d="M0 6 Q14 0 28 6 Q42 0 56 6 L54 28 Q42 22 28 28 Q14 22 2 28 Z" fill="#FFFFFF" stroke="#60A5FA" strokeWidth="1.8" />
+            <Path d="M28 6 L28 28" stroke="#2563EB" strokeWidth="2" />
+            <Path d="M8 12 L22 10 M8 17 L22 15 M34 10 L48 12 M34 15 L48 17" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+          </G>
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+};
+
+/**
+ * Legacy Illustration Retained for Reference
  */
 export const WalkingStudentIllustration: React.FC<IllustrationProps> = ({
   width = 300,
@@ -153,5 +343,9 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sittingHalo: {
+    backgroundColor: '#DBEAFE',
+    opacity: 0.45,
   },
 });

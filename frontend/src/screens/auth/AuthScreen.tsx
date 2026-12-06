@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Shadows, Radii, Spacing, Typography } from '../../styles/theme';
-import { WalkingStudentIllustration, GoogleLogoIcon } from '../../components/Illustrations';
+import { SittingStudentStudyingIllustration, GoogleLogoIcon } from '../../components/Illustrations';
 import { api } from '../../services/api';
 import { getAreasOfInterestForBranch } from '../../config/academicData';
 
@@ -63,6 +63,12 @@ export default function AuthScreen({
   // OTP Timer State
   const [timerSeconds, setTimerSeconds] = useState(60);
   const [canResend, setCanResend] = useState(false);
+
+  useEffect(() => {
+    setRole(initialRole);
+    setAuthMode(initialMode);
+    setStep('EMAIL_INPUT');
+  }, [initialRole, initialMode]);
 
   useEffect(() => {
     let interval: any = null;
@@ -222,13 +228,15 @@ export default function AuthScreen({
             >
               <Text style={styles.backButtonText}>← Back</Text>
             </TouchableOpacity>
-            <Text style={styles.topBarTitle}>LearnPath AI</Text>
+            <Text style={styles.topBarTitle}>
+              {role === 'STUDENT' ? 'Student Login' : 'Faculty Login'}
+            </Text>
             <View style={{ width: 84 }} />
           </View>
 
           {/* Compact Educational Vector Illustration */}
           <View style={styles.illustrationWrap}>
-            <WalkingStudentIllustration width={160} height={105} />
+            <SittingStudentStudyingIllustration width={170} height={125} />
           </View>
 
           {/* Auth Card */}
@@ -561,52 +569,52 @@ const styles = StyleSheet.create({
   backButton: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: Radii.md,
+    borderRadius: Radii.full,
     backgroundColor: Colors.surface,
     borderWidth: 1.5,
     borderColor: Colors.border,
-    minHeight: 44,
+    minHeight: 42,
     minWidth: 84,
     justifyContent: 'center',
     alignItems: 'center',
     ...Shadows.small,
   },
   backButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   topBarTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
-    color: Colors.textPrimary,
+    color: Colors.primaryDark,
   },
   illustrationWrap: {
     alignItems: 'center',
-    marginVertical: 4,
+    marginVertical: 6,
   },
   authCard: {
     backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
+    borderRadius: 26,
+    padding: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.small,
+    borderColor: '#E2E8F0',
+    ...Shadows.elevated,
   },
   roleSelector: {
     flexDirection: 'row',
     backgroundColor: Colors.surfaceMuted,
-    borderRadius: Radii.md,
-    padding: 3,
-    marginBottom: 8,
+    borderRadius: 18,
+    padding: 4,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   roleTab: {
     flex: 1,
-    paddingVertical: 6,
+    paddingVertical: 8,
     alignItems: 'center',
-    borderRadius: Radii.sm,
+    borderRadius: 14,
   },
   activeStudentRoleTab: {
     backgroundColor: Colors.primary,
@@ -615,7 +623,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryDark,
   },
   roleTabText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
@@ -630,22 +638,22 @@ const styles = StyleSheet.create({
   tabContainer: {
     flexDirection: 'row',
     backgroundColor: Colors.surfaceMuted,
-    borderRadius: Radii.sm,
-    padding: 2,
-    marginBottom: 10,
+    borderRadius: 16,
+    padding: 4,
+    marginBottom: 12,
   },
   tab: {
     flex: 1,
-    paddingVertical: 5,
+    paddingVertical: 7,
     alignItems: 'center',
-    borderRadius: Radii.xs,
+    borderRadius: 12,
   },
   activeTab: {
     backgroundColor: Colors.surface,
     ...Shadows.small,
   },
   tabText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: Colors.textSecondary,
   },
@@ -655,75 +663,77 @@ const styles = StyleSheet.create({
   },
   facultyNotice: {
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: Radii.sm,
-    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
   facultyNoticeText: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#92400E',
-    lineHeight: 14,
+    lineHeight: 15,
   },
   studentNotice: {
     backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: Radii.sm,
-    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#BFDBFE',
   },
   studentNoticeText: {
-    fontSize: 10,
+    fontSize: 11,
     color: Colors.primaryDark,
-    lineHeight: 14,
+    lineHeight: 15,
   },
   formContainer: {
     width: '100%',
   },
   inputGroup: {
-    marginBottom: 10,
+    marginBottom: 12,
   },
   inputLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: Colors.textPrimary,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   input: {
-    backgroundColor: Colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.2,
+    borderColor: '#CBD5E1',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   inputHint: {
     fontSize: 10,
     color: Colors.textTertiary,
-    marginTop: 2,
+    marginTop: 4,
+    marginLeft: 4,
   },
   primaryButton: {
     backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    borderRadius: Radii.sm,
+    paddingVertical: 13,
+    borderRadius: 18,
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 6,
+    ...Shadows.medium,
   },
   primaryButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 10,
+    marginVertical: 12,
   },
   dividerLine: {
     flex: 1,
@@ -741,10 +751,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: 9,
-    borderRadius: Radii.sm,
+    borderWidth: 1.2,
+    borderColor: '#CBD5E1',
+    paddingVertical: 12,
+    borderRadius: 18,
     gap: 8,
   },
   googleButtonText: {
@@ -769,11 +779,11 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   otpInput: {
-    backgroundColor: Colors.surfaceMuted,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: Colors.primary,
-    borderRadius: Radii.md,
-    paddingVertical: 10,
+    borderRadius: 18,
+    paddingVertical: 12,
     fontSize: 22,
     fontWeight: '700',
     color: Colors.primaryDark,
@@ -804,10 +814,10 @@ const styles = StyleSheet.create({
   },
   studentProfileSection: {
     backgroundColor: '#F8FAFC',
-    borderRadius: Radii.sm,
-    padding: 10,
+    borderRadius: 18,
+    padding: 12,
     marginTop: 6,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -825,9 +835,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   smallChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radii.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: Colors.border,
@@ -858,9 +868,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   interestChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: Radii.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: Colors.border,

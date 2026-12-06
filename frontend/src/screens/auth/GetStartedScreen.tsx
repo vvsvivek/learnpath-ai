@@ -6,13 +6,12 @@ import {
   SafeAreaView,
   TouchableOpacity,
   StatusBar,
-  ScrollView,
   Dimensions,
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Shadows, Radii, Spacing, Typography } from '../../styles/theme';
-import { WalkingStudentIllustration } from '../../components/Illustrations';
+import { Colors, Shadows, Radii, Spacing } from '../../styles/theme';
+import { SittingStudentStudyingIllustration } from '../../components/Illustrations';
 
 const { width } = Dimensions.get('window');
 
@@ -22,137 +21,81 @@ interface GetStartedScreenProps {
   onSignIn?: () => void;
 }
 
-export default function GetStartedScreen({ onSelectRole, onGetStarted, onSignIn }: GetStartedScreenProps) {
-  const handleStudentSignIn = () => {
+export default function GetStartedScreen({ onSelectRole, onSignIn }: GetStartedScreenProps) {
+  const handleStudentLogin = () => {
     if (onSelectRole) onSelectRole('STUDENT', 'SIGN_IN');
     else if (onSignIn) onSignIn();
   };
 
-  const handleStudentRegister = () => {
-    if (onSelectRole) onSelectRole('STUDENT', 'REGISTER');
-    else if (onGetStarted) onGetStarted();
-  };
-
-  const handleFacultySignIn = () => {
+  const handleFacultyLogin = () => {
     if (onSelectRole) onSelectRole('FACULTY', 'SIGN_IN');
     else if (onSignIn) onSignIn();
   };
 
-  const handleFacultyRegister = () => {
-    if (onSelectRole) onSelectRole('FACULTY', 'REGISTER');
-    else if (onGetStarted) onGetStarted();
-  };
-
   const insets = useSafeAreaInsets();
   const safeTopPadding = Platform.OS === 'android'
-    ? Math.max(insets.top, StatusBar.currentHeight || 0, 36) + 12
-    : Math.max(insets.top, 12);
+    ? Math.max(insets.top, StatusBar.currentHeight || 0, 24) + 14
+    : Math.max(insets.top, 16);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: safeTopPadding }]}
-        showsVerticalScrollIndicator={false}
-      >
-        
-        {/* Compact Brand Header */}
-        <View style={styles.brandRow}>
-          <View style={styles.brandBadge}>
-            <Text style={styles.brandBadgeText}>AI</Text>
+      <View style={[styles.content, { paddingTop: safeTopPadding, paddingBottom: Math.max(insets.bottom, 24) }]}>
+        {/* Clean Top Brand Row */}
+        <View style={styles.brandHeader}>
+          <View style={styles.brandRow}>
+            <View style={styles.brandBadge}>
+              <Text style={styles.brandBadgeText}>AI</Text>
+            </View>
+            <Text style={styles.brandTitle}>LearnPath AI</Text>
           </View>
-          <Text style={styles.brandTitle}>LearnPath AI</Text>
+          <View style={styles.collegePill}>
+            <Text style={styles.collegePillText}>Siddhartha Academy of Higher Education</Text>
+          </View>
         </View>
 
-        {/* Hero Vector Illustration (Balanced Sizing) */}
-        <View style={styles.illustrationWrapper}>
-          <WalkingStudentIllustration width={Math.min(width * 0.55, 180)} height={130} />
-        </View>
-
-        {/* Value Proposition */}
-        <View style={styles.contentSection}>
-          <View style={styles.tagPill}>
-            <Text style={styles.tagText}>✨ PERSONALIZED AUTONOMOUS LEARNING</Text>
-          </View>
-
-          <Text style={styles.heroHeading}>
-            Master Every Subject At Your Own Pace
-          </Text>
-
+        {/* Centerpiece: Animated Student Sitting & Surrounded by Books */}
+        <View style={styles.heroCenter}>
+          <SittingStudentStudyingIllustration width={Math.min(width * 0.82, 290)} height={225} />
+          <Text style={styles.heroHeading}>Personalized Learning Hub</Text>
           <Text style={styles.heroSubheading}>
-            Dynamic learning phases, adaptive 10-question quizzes, and individualized engineering curricula.
+            Select your portal below to sign in or register
           </Text>
-
-          {/* Compact Feature Highlights Grid */}
-          <View style={styles.featureGrid}>
-            <View style={styles.featureCard}>
-              <Text style={styles.featureIcon}>🎯</Text>
-              <Text style={styles.featureTitle}>Adaptive Quizzes</Text>
-              <Text style={styles.featureDesc}>10 questions per phase. Score &gt;60% to progress.</Text>
-            </View>
-
-            <View style={styles.featureCard}>
-              <Text style={styles.featureIcon}>🗺️</Text>
-              <Text style={styles.featureTitle}>Dynamic Paths</Text>
-              <Text style={styles.featureDesc}>Tailored syllabus phases for approved courses.</Text>
-            </View>
-          </View>
-
-          {/* Role-Based Authentication Entry Sections */}
-          <View style={styles.rolePortalCard}>
-            <View style={styles.roleHeaderRow}>
-              <Text style={styles.roleBadgeIcon}>🎓</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rolePortalTitle}>Student Portal</Text>
-                <Text style={styles.rolePortalSubtitle}>Open to all students • Any valid email accepted</Text>
-              </View>
-            </View>
-            <View style={styles.roleButtonGroup}>
-              <TouchableOpacity
-                style={styles.portalPrimaryBtn}
-                onPress={handleStudentSignIn}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.portalPrimaryBtnText}>Student Sign In →</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.portalSecondaryBtn}
-                onPress={handleStudentRegister}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.portalSecondaryBtnText}>New Student? Register Account</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={[styles.rolePortalCard, styles.facultyPortalCard]}>
-            <View style={styles.roleHeaderRow}>
-              <Text style={styles.roleBadgeIcon}>🏛️</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rolePortalTitle}>Faculty Portal</Text>
-                <Text style={styles.rolePortalSubtitle}>Institutional portal • @siddhartha.ac.in</Text>
-              </View>
-            </View>
-            <View style={styles.roleButtonGroup}>
-              <TouchableOpacity
-                style={[styles.portalPrimaryBtn, { backgroundColor: Colors.primaryDark }]}
-                onPress={handleFacultySignIn}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.portalPrimaryBtnText}>Faculty Sign In →</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.portalSecondaryBtn}
-                onPress={handleFacultyRegister}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.portalSecondaryBtnText}>New Faculty? Register Access</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
         </View>
 
-      </ScrollView>
+        {/* Clean 2-Option Portal Launcher Below the Student */}
+        <View style={styles.optionsContainer}>
+          <TouchableOpacity
+            style={styles.studentOptionBtn}
+            onPress={handleStudentLogin}
+            activeOpacity={0.85}
+          >
+            <View style={styles.optionIconCircleStudent}>
+              <Text style={styles.optionIcon}>🎓</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.studentOptionTitle}>Student Login</Text>
+              <Text style={styles.studentOptionSub}>Access courses, phases, quizzes &amp; AI tutor</Text>
+            </View>
+            <Text style={styles.studentOptionArrow}>→</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.facultyOptionBtn}
+            onPress={handleFacultyLogin}
+            activeOpacity={0.85}
+          >
+            <View style={styles.optionIconCircleFaculty}>
+              <Text style={styles.optionIcon}>🏛️</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.facultyOptionTitle}>Faculty Login</Text>
+              <Text style={styles.facultyOptionSub}>Department cohort analytics &amp; interventions</Text>
+            </View>
+            <Text style={styles.facultyOptionArrow}>→</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -160,163 +103,145 @@ export default function GetStartedScreen({ onSelectRole, onGetStarted, onSignIn 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F8FAFC',
   },
-  scroll: {
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.lg,
+  content: {
+    flex: 1,
+    paddingHorizontal: Spacing.xl,
+    justifyContent: 'space-between',
+  },
+  brandHeader: {
     alignItems: 'center',
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
-    alignSelf: 'flex-start',
+    marginBottom: 8,
   },
   brandBadge: {
     backgroundColor: Colors.primaryDark,
-    borderRadius: Radii.xs,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     marginRight: 8,
   },
   brandBadgeText: {
     color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 10,
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 0.6,
   },
   brandTitle: {
-    fontSize: 17,
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+  },
+  collegePill: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: Radii.full,
+  },
+  collegePillText: {
+    fontSize: 11,
     fontWeight: '700',
     color: Colors.primaryDark,
   },
-  illustrationWrapper: {
-    marginVertical: 4,
+  heroCenter: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  contentSection: {
-    width: '100%',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  tagPill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
-    marginBottom: 8,
-  },
-  tagText: {
-    color: Colors.primary,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    marginVertical: 8,
   },
   heroHeading: {
-    fontSize: 19,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: Colors.textPrimary,
     textAlign: 'center',
-    lineHeight: 25,
-    marginBottom: 6,
+    marginTop: 8,
   },
   heroSubheading: {
-    fontSize: 12,
+    fontSize: 13,
     color: Colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 16,
-    marginBottom: 14,
-    paddingHorizontal: 6,
+    marginTop: 4,
   },
-  featureGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  optionsContainer: {
     width: '100%',
-    marginBottom: 14,
-    gap: 8,
+    gap: 14,
   },
-  featureCard: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    padding: Spacing.sm,
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.small,
-  },
-  featureIcon: {
-    fontSize: 18,
-    marginBottom: 4,
-  },
-  featureTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 2,
-  },
-  featureDesc: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-    lineHeight: 13,
-  },
-  rolePortalCard: {
-    width: '100%',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    marginBottom: 10,
-    ...Shadows.small,
-  },
-  facultyPortalCard: {
-    borderColor: Colors.primaryDark,
-  },
-  roleHeaderRow: {
+  studentOptionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
-    gap: 10,
+    backgroundColor: Colors.primary,
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    ...Shadows.elevated,
   },
-  roleBadgeIcon: {
+  optionIconCircleStudent: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  optionIcon: {
     fontSize: 22,
   },
-  rolePortalTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  rolePortalSubtitle: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  roleButtonGroup: {
-    width: '100%',
-    gap: 6,
-  },
-  portalPrimaryBtn: {
-    width: '100%',
-    backgroundColor: Colors.primary,
-    paddingVertical: 9,
-    borderRadius: Radii.sm,
-    alignItems: 'center',
-  },
-  portalPrimaryBtnText: {
+  studentOptionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
     color: '#FFFFFF',
+  },
+  studentOptionSub: {
     fontSize: 12,
-    fontWeight: '700',
+    color: '#DBEAFE',
+    marginTop: 2,
   },
-  portalSecondaryBtn: {
-    width: '100%',
-    paddingVertical: 5,
+  studentOptionArrow: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginLeft: 8,
+  },
+  facultyOptionBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    ...Shadows.medium,
   },
-  portalSecondaryBtnText: {
+  optionIconCircleFaculty: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  facultyOptionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+  },
+  facultyOptionSub: {
+    fontSize: 12,
     color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
+    marginTop: 2,
+  },
+  facultyOptionArrow: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+    marginLeft: 8,
   },
 });

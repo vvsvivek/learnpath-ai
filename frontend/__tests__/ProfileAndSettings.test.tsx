@@ -44,8 +44,31 @@ describe('ProfileScreen and SettingsScreen Module Verification', () => {
     expect(texts).toContain('24eu04191@vrsec.ac.in');
     expect(texts).toContain('8.85');
     expect(texts).toContain('CSE');
+    expect(texts).not.toContain('VRSEC');
+    expect(texts).not.toContain('Siddhartha');
     expect(texts).toContain('Danger Zone');
     expect(texts).toContain('Delete Account Permanently');
+  });
+
+  it('displays Siddhartha Academy of Higher Education on Faculty ProfileScreen', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ProfileScreen
+          userData={{
+            username: 'Prof. Rao',
+            email: 'k.rao@siddhartha.ac.in',
+            role: 'FACULTY',
+            branch: 'CSE',
+          }}
+          onLogout={jest.fn()}
+        />
+      );
+    });
+
+    const texts = renderer!.root.findAllByType(Text).map((n) => n.props.children).flat().join(' ');
+    expect(texts).toContain('FACULTY');
+    expect(texts).toContain('Siddhartha Academy of Higher Education');
   });
 
   it('shows confirmation Alert with destructive button when Delete Account is clicked', async () => {

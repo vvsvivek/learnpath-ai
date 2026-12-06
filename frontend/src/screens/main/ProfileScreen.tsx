@@ -34,7 +34,6 @@ export default function ProfileScreen({
     email.endsWith('@siddhartha.ac.in') ||
     email === 'vivekvaranasi99@gmail.com';
 
-  const isVrsecEligible = email.endsWith('@vrsec.ac.in');
   const branch = userData?.branch || 'CSE';
   const academicYear = userData?.academicYear || '2nd Year';
   const semester = userData?.semester || '1st Sem';
@@ -96,13 +95,9 @@ export default function ProfileScreen({
               <View style={styles.facultyBadge}>
                 <Text style={styles.facultyBadgeText}>🏛️ FACULTY • {branch}</Text>
               </View>
-            ) : isVrsecEligible ? (
-              <View style={styles.vrsecBadge}>
-                <Text style={styles.vrsecBadgeText}>🎓 VRSEC STUDENT • {branch}</Text>
-              </View>
             ) : (
               <View style={styles.studentBadge}>
-                <Text style={styles.studentBadgeText}>📖 LEARNER • {branch}</Text>
+                <Text style={styles.studentBadgeText}>🎓 STUDENT • {branch}</Text>
               </View>
             )}
           </View>
@@ -279,17 +274,6 @@ const styles = StyleSheet.create({
   },
   facultyBadgeText: {
     color: '#92400E',
-    fontWeight: '700',
-    fontSize: 10,
-  },
-  vrsecBadge: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
-  },
-  vrsecBadgeText: {
-    color: Colors.primaryDark,
     fontWeight: '700',
     fontSize: 10,
   },

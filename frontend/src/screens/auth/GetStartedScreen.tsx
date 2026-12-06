@@ -50,7 +50,7 @@ export default function GetStartedScreen({ onSelectRole, onSignIn }: GetStartedS
             <Text style={styles.brandTitle}>LearnPath AI</Text>
           </View>
           <View style={styles.collegePill}>
-            <Text style={styles.collegePillText}>Siddhartha Academy of Higher Education</Text>
+            <Text style={styles.collegePillText}>AI-Powered Adaptive Learning</Text>
           </View>
         </View>
 

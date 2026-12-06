@@ -95,7 +95,7 @@ export default function AuthScreen({
       if (!isSiddhartha && !isAllowlisted) {
         Alert.alert(
           'Unauthorized Faculty Email',
-          'Faculty registration is restricted to @siddhartha.ac.in institutional emails or authorized faculty addresses (e.g. vivekvaranasi99@gmail.com). Please switch to the Student Portal to register with this email.'
+          'Faculty registration is restricted to authorized institutional faculty emails. Please switch to the Student Portal to register with this email.'
         );
         return;
       }
@@ -295,7 +295,7 @@ export default function AuthScreen({
             ) : (
               <View style={styles.facultyNotice}>
                 <Text style={styles.facultyNoticeText}>
-                  🏛️ <Text style={{ fontWeight: '700' }}>Faculty Portal:</Text> Restricted to verified @siddhartha.ac.in emails.
+                  🏛️ <Text style={{ fontWeight: '700' }}>Faculty Portal:</Text> Restricted to authorized institutional faculty emails.
                 </Text>
               </View>
             )}
@@ -325,8 +325,8 @@ export default function AuthScreen({
                     style={styles.input}
                     placeholder={
                       role === 'STUDENT'
-                        ? 'student@gmail.com or @vrsec.ac.in'
-                        : 'professor@siddhartha.ac.in'
+                        ? 'student@example.com'
+                        : 'faculty@institution.edu'
                     }
                     placeholderTextColor={Colors.textTertiary}
                     value={email}

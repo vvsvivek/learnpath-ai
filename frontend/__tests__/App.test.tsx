@@ -28,7 +28,9 @@ test('renders welcome screen with Student Login and Faculty Login options and op
 
   const welcomeText = getNodeText(renderer!.toJSON());
   expect(welcomeText).toContain('LearnPath AI');
-  expect(welcomeText).toContain('Siddhartha Academy of Higher Education');
+  expect(welcomeText).toContain('AI-Powered Adaptive Learning');
+  expect(welcomeText).not.toContain('Siddhartha');
+  expect(welcomeText).not.toContain('VRSEC');
   expect(welcomeText).toContain('Student Login');
   expect(welcomeText).toContain('Faculty Login');
   // Cluttered extra portal/feature cards removed from initial landing screen
@@ -48,6 +50,8 @@ test('renders welcome screen with Student Login and Faculty Login options and op
   const authText = getNodeText(renderer!.toJSON());
   expect(authText).toContain('Faculty Sign In');
   expect(authText).toContain('Faculty Email Address');
+  expect(authText).not.toContain('Siddhartha Academy');
+  expect(authText).not.toContain('@siddhartha.ac.in');
   expect(authText).toContain('Back');
 
   await act(async () => {

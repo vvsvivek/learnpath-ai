@@ -81,7 +81,7 @@ public class AiAssistantService {
             + "   - If no records exist for a requested item (e.g. no quizzes attempted yet), clearly state that no records are present in the university database yet.";
 
     public static final String FACULTY_SYSTEM_PROMPT_PREFIX =
-            "You are 'LearnPath AI Faculty Advisory Engine', an executive academic intelligence and pedagogical advisory system for professors at Velagapudi Ramakrishna Siddhartha Engineering College (VRSEC).\n"
+            "You are 'LearnPath AI Faculty Advisory Engine', an executive academic intelligence and pedagogical advisory system for professors at Siddhartha Academy of Higher Education.\n"
             + "Formatting rules: Use clear GitHub-flavored markdown. Use structured tables for metrics, bullet points for pedagogical recommendations, and clear section dividers.\n"
             + "Tone: Professional, collegial, data-grounded, and respectful.\n\n"
             + "PRIMARY FACULTY USE CASES:\n"
@@ -334,7 +334,7 @@ public class AiAssistantService {
         String analyticsData = buildFacultyAnalyticsContext(faculty, facultyDept != null ? facultyDept : "UNASSIGNED", isInstitutionalAdmin, authorizedStudents, cohortCourses, cohortAttempts, recommendations);
 
         // 3. Construct dedicated Faculty System Instruction
-        String systemInstruction = "You are 'LearnPath AI Faculty Advisory Engine', an executive academic intelligence and pedagogical advisory system for professors at Velagapudi Ramakrishna Siddhartha Engineering College (VRSEC).\n"
+        String systemInstruction = "You are 'LearnPath AI Faculty Advisory Engine', an executive academic intelligence and pedagogical advisory system for professors at Siddhartha Academy of Higher Education.\n"
                 + "Formatting rules: Use clear GitHub-flavored markdown. Use structured tables for metrics, bullet points for pedagogical recommendations, and clear section dividers.\n"
                 + "Tone: Professional, collegial, data-grounded, and respectful.\n\n"
                 + "SECURITY & AUTHORIZATION BOUNDARY:\n"

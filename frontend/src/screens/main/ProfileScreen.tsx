@@ -156,7 +156,7 @@ export default function ProfileScreen({
 
             <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
               <Text style={styles.infoLabel}>Institution</Text>
-              <Text style={styles.infoValue} numberOfLines={1}>VR Siddhartha Engg College</Text>
+              <Text style={styles.infoValue} numberOfLines={1}>Siddhartha Academy of Higher Education</Text>
             </View>
           </View>
         )}

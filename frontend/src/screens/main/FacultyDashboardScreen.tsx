@@ -990,7 +990,7 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.dossierPrintPaper}>
                   <Text style={styles.dossierCollegeTitle}>
-                    {dossierData?.institutionName || 'Velagapudi Ramakrishna Siddhartha Engineering College'}
+                    {dossierData?.institutionName || 'Siddhartha Academy of Higher Education'}
                   </Text>
                   <Text style={styles.dossierCollegeSubtitle}>{dossierData?.affiliation}</Text>
                   <Text style={styles.dossierAccreditationTag}>{dossierData?.accreditation}</Text>

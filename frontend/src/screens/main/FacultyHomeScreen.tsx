@@ -51,7 +51,7 @@ export default function FacultyHomeScreen({ userData, onNavigateTab }: FacultyHo
         
         {/* Welcome Header Banner */}
         <View style={styles.headerCard}>
-          <Text style={styles.headerSubtitle}>VRSEC FACULTY • {facultyBranch} DEPARTMENT</Text>
+          <Text style={styles.headerSubtitle}>SIDDHARTHA ACADEMY OF HIGHER EDUCATION • {facultyBranch} DEPARTMENT</Text>
           <Text style={styles.headerTitle}>Welcome, {facultyName} 👋</Text>
           <Text style={styles.headerDesc}>
             Monitoring verified {facultyBranch} (@vrsec.ac.in) student cohorts.

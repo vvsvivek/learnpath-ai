@@ -1210,7 +1210,7 @@ public class FacultyController {
                     .collect(Collectors.toList());
 
             Map<String, Object> dossier = new HashMap<>();
-            dossier.put("institutionName", "Velagapudi Ramakrishna Siddhartha Engineering College (Autonomous)");
+            dossier.put("institutionName", "Siddhartha Academy of Higher Education");
             dossier.put("affiliation", "Affiliated to JNTUK, Kakinada | Approved by AICTE, New Delhi");
             dossier.put("accreditation", "NAAC A+ Grade | NBA Accredited Department of " + targetBranch);
             dossier.put("department", targetBranch);

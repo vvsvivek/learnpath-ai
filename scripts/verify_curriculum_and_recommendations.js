@@ -44,21 +44,13 @@ assertTest('getCuratedAcademicCoursesForStudent exported', academicDataSrc.inclu
 // Test 5: Pacing profile function exported
 assertTest('getPacingProfile exported with IEEE velocity tiers', academicDataSrc.includes('export const getPacingProfile'));
 
-// Test 6: Verify TopicJourneyMap component contains Aura animation and Grand Finale node
-const topicMapPath = path.join(__dirname, '..', 'frontend', 'src', 'components', 'TopicJourneyMap.tsx');
-const topicMapSrc = fs.readFileSync(topicMapPath, 'utf8');
-
-assertTest('TopicJourneyMap contains BackpackStudentAvatar', topicMapSrc.includes('BackpackStudentAvatar'));
-assertTest('TopicJourneyMap contains Radiant Glowing AURA', topicMapSrc.includes('auraGlowContainer') || topicMapSrc.includes('auraRadiantGrad'));
-assertTest('TopicJourneyMap has 4.5s walking animation', topicMapSrc.includes('4500'));
-assertTest('TopicJourneyMap has Grand Finale 10-Question Milestone Node', topicMapSrc.includes('grand_finale_milestone'));
-assertTest('TopicJourneyMap has 10-Question Comprehensive Assessment Modal', topicMapSrc.includes('finalExamQuestions') && topicMapSrc.includes('10 Questions'));
-assertTest('TopicJourneyMap supports Full-Screen mode with back button', topicMapSrc.includes('isFullScreen') && topicMapSrc.includes('Back to Curriculum'));
-
-// Test 7: Verify LearningPathScreen launches full-screen modal
+// Test 6: Verify LearningPathScreen renders the classic inline Phase Study Card and Quiz button (no walking avatar UI)
 const learningPathSrc = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'screens', 'main', 'LearningPathScreen.tsx'), 'utf8');
-assertTest('LearningPathScreen opens Full-Screen Modal on phase click', learningPathSrc.includes('fullScreenPhaseModalVisible') && learningPathSrc.includes('setFullScreenPhaseModalVisible(true)'));
-assertTest('LearningPathScreen has Full-Screen Journey hero card', learningPathSrc.includes('openJourneyHeroCard'));
+const topicMapExists = fs.existsSync(path.join(__dirname, '..', 'frontend', 'src', 'components', 'TopicJourneyMap.tsx'));
+assertTest('Removed TopicJourneyMap walking animation component', !topicMapExists);
+assertTest('LearningPathScreen does not import TopicJourneyMap', !learningPathSrc.includes('TopicJourneyMap') && !learningPathSrc.includes('fullScreenPhaseModalVisible'));
+assertTest('LearningPathScreen renders Study Material Card for active phase', learningPathSrc.includes('styles.studyCard') && learningPathSrc.includes('Learning Objectives'));
+assertTest('LearningPathScreen renders Take Phase Quiz (10 Questions) action', learningPathSrc.includes('Take Phase') && learningPathSrc.includes('10 Questions'));
 
 // Test 8: Verify backend ApiController accepts cohort parameters
 const apiControllerSrc = fs.readFileSync(path.join(__dirname, '..', 'backend', 'src', 'main', 'java', 'com', 'vrsec', 'backend', 'controller', 'ApiController.java'), 'utf8');

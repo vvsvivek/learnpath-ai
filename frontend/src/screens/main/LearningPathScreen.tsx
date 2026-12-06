@@ -15,8 +15,6 @@ import {
 } from 'react-native';
 import { Colors, Shadows, Radii, Spacing } from '../../styles/theme';
 import { api } from '../../services/api';
-import { getDynamicCourseRoadmap } from '../../config/academicData';
-import TopicJourneyMap from '../../components/TopicJourneyMap';
 
 const { width } = Dimensions.get('window');
 
@@ -74,19 +72,6 @@ export default function LearningPathScreen({
 
   // Active Phase Reading Material Viewer State
   const [activePhaseIndex, setActivePhaseIndex] = useState(0);
-  const [fullScreenPhaseModalVisible, setFullScreenPhaseModalVisible] = useState(false);
-
-  // Dynamic Competency Pacing & Interactive Topic Route (IEEE Continuous Pacing & Byju's/Duolingo Journey)
-  const dynamicRoadmap = useMemo(() => {
-    if (!selectedCourse?.title) return null;
-    return getDynamicCourseRoadmap(selectedCourse.title, userData?.cgpa, branch);
-  }, [selectedCourse?.title, userData?.cgpa, branch]);
-
-  const currentPhaseTopics = useMemo(() => {
-    if (!dynamicRoadmap || !dynamicRoadmap.phases) return [];
-    const p = dynamicRoadmap.phases[activePhaseIndex];
-    return p ? p.topics : [];
-  }, [dynamicRoadmap, activePhaseIndex]);
 
   // 10-Question Quiz Assessment Modal State
   const [quizModalVisible, setQuizModalVisible] = useState(false);
@@ -327,14 +312,6 @@ export default function LearningPathScreen({
     }
   };
 
-  // Complete Phase from Interactive Journey Map (10-Question Final Assessment)
-  const handlePhaseCompletedInMap = async (phaseNum: number) => {
-    if (onCompletePhase && selectedCourse?.title) {
-      onCompletePhase(selectedCourse.title, phaseNum);
-    }
-    await fetchCoursesAndPhases();
-  };
-
   const phases = selectedCourse?.phases || [];
   const activePhase = phases[activePhaseIndex] || null;
   const courseProgress = selectedCourse?.progress !== undefined ? selectedCourse.progress : 0;
@@ -478,12 +455,7 @@ export default function LearningPathScreen({
                             isCurrent && styles.phaseStepCardSelected,
                             !isUnlocked && styles.phaseStepCardLocked,
                           ]}
-                          onPress={() => {
-                            if (isUnlocked) {
-                              setActivePhaseIndex(idx);
-                              setFullScreenPhaseModalVisible(true);
-                            }
-                          }}
+                          onPress={() => isUnlocked && setActivePhaseIndex(idx)}
                           disabled={!isUnlocked}
                           activeOpacity={0.7}
                         >
@@ -499,7 +471,7 @@ export default function LearningPathScreen({
                             {phase.title}
                           </Text>
                           <Text style={styles.stepStatusLabel}>
-                            {isCompleted ? 'Passed' : isUnlocked ? 'Unlocked • Tap' : 'Locked 🔒'}
+                            {isCompleted ? 'Passed' : isUnlocked ? 'Unlocked' : 'Locked 🔒'}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -507,53 +479,49 @@ export default function LearningPathScreen({
                   </ScrollView>
                 </View>
 
-                {/* Active Phase Interactive Topic Journey Route & Full-Screen Experience */}
+                {/* Active Phase Study Material Card */}
                 {activePhase && (
-                  <View style={{ marginBottom: Spacing.xl }}>
-                    {/* Full-Screen Journey Hero Launch Card */}
-                    <TouchableOpacity
-                      style={styles.openJourneyHeroCard}
-                      onPress={() => setFullScreenPhaseModalVisible(true)}
-                      activeOpacity={0.88}
-                    >
-                      <View style={styles.openJourneyHeroLeft}>
-                        <View style={styles.heroAvatarBadge}>
-                          <Text style={{ fontSize: 26 }}>🎒</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.heroBadgeRow}>
-                            <Text style={styles.heroJourneyTag}>
-                              PHASE {activePhase.phaseNumber || activePhaseIndex + 1} JOURNEY
-                            </Text>
-                            <View style={styles.fullScreenPillInline}>
-                              <Text style={styles.fullScreenPillTextInline}>⚡ FULL-SCREEN</Text>
-                            </View>
-                          </View>
-                          <Text style={styles.heroJourneyTitle}>{activePhase.title}</Text>
-                          <Text style={styles.heroJourneySubtitle}>
-                            Interactive roadmap with animated backpack student, glowing aura, topic overviews &amp; code resources, and Grand Finale Final Exam 🏆.
-                          </Text>
-                        </View>
+                  <View style={styles.studyCard}>
+                    <View style={styles.studyHeader}>
+                      <View style={styles.phasePill}>
+                        <Text style={styles.phasePillText}>PHASE {activePhase.phaseNumber || activePhaseIndex + 1}</Text>
                       </View>
-                      <View style={styles.enterJourneyBtn}>
-                        <Text style={styles.enterJourneyBtnText}>Open Full-Screen Journey 🚀</Text>
-                      </View>
-                    </TouchableOpacity>
+                      <Text style={styles.durationBadge}>⏱️ {activePhase.duration || '2-3 Hours'}</Text>
+                    </View>
 
-                    {/* Visual Journey Winding Trail (Byju's / Duolingo Style with Walking Avatar & Aura) */}
-                    {currentPhaseTopics.length > 0 && (
-                      <TopicJourneyMap
-                        courseId={selectedCourse.id}
-                        courseTitle={selectedCourse.title}
-                        phaseNumber={activePhase.phaseNumber || activePhaseIndex + 1}
-                        phaseTitle={activePhase.title}
-                        topics={currentPhaseTopics}
-                        cgpa={userData?.cgpa}
-                        email={email}
-                        isPhaseCompleted={activePhase.isCompleted}
-                        onPhaseComplete={handlePhaseCompletedInMap}
-                      />
-                    )}
+                    <Text style={styles.activePhaseTitle}>{activePhase.title}</Text>
+
+                    <View style={styles.objectiveBox}>
+                      <Text style={styles.objectiveTitle}>🎯 Learning Objectives</Text>
+                      <Text style={styles.objectiveText}>
+                        {activePhase.objectives || 'Master foundational paradigms and solve practical challenges.'}
+                      </Text>
+                    </View>
+
+                    {/* Detailed Study Content */}
+                    <View style={styles.contentBox}>
+                      <Text style={styles.contentBoxTitle}>📖 Study Material &amp; Concepts</Text>
+                      <Text style={styles.studyMaterialText}>
+                        {activePhase.studyMaterial || 'Comprehensive curriculum materials for this phase.'}
+                      </Text>
+                    </View>
+
+                    {/* Phase Action Buttons */}
+                    <View style={styles.actionRow}>
+                      <TouchableOpacity
+                        style={[
+                          styles.takeQuizBtn,
+                          (!activePhase.isUnlocked && activePhaseIndex !== 0) && styles.takeQuizBtnDisabled,
+                        ]}
+                        onPress={() => handleLaunchQuiz(activePhase.phaseNumber || activePhaseIndex + 1)}
+                        disabled={!activePhase.isUnlocked && activePhaseIndex !== 0}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.takeQuizBtnText}>
+                          📝 Take Phase {activePhase.phaseNumber || activePhaseIndex + 1} Quiz (10 Questions) →
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 )}
               </>
@@ -1086,32 +1054,6 @@ export default function LearningPathScreen({
           </View>
         </SafeAreaView>
       </Modal>
-
-      {/* =========================================================================
-          FULL-SCREEN PHASE JOURNEY MODAL (Duolingo/Byju's Route with Student Avatar & Aura)
-      ========================================================================= */}
-      <Modal
-        visible={fullScreenPhaseModalVisible}
-        animationType="slide"
-        transparent={false}
-        onRequestClose={() => setFullScreenPhaseModalVisible(false)}
-      >
-        {activePhase && currentPhaseTopics.length > 0 && (
-          <TopicJourneyMap
-            isFullScreen={true}
-            onCloseFullScreen={() => setFullScreenPhaseModalVisible(false)}
-            courseId={selectedCourse?.id}
-            courseTitle={selectedCourse?.title}
-            phaseNumber={activePhase.phaseNumber || activePhaseIndex + 1}
-            phaseTitle={activePhase.title}
-            topics={currentPhaseTopics}
-            cgpa={userData?.cgpa}
-            email={email}
-            isPhaseCompleted={activePhase.isCompleted}
-            onPhaseComplete={handlePhaseCompletedInMap}
-          />
-        )}
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -1304,80 +1246,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '600',
     color: '#64748B',
-  },
-
-  // FULL-SCREEN JOURNEY HERO LAUNCH CARD
-  openJourneyHeroCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: '#BFDBFE',
-    ...Shadows.small,
-  },
-  openJourneyHeroLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  heroAvatarBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-  },
-  heroBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  heroJourneyTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#2563EB',
-    letterSpacing: 0.5,
-  },
-  fullScreenPillInline: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radii.full,
-  },
-  fullScreenPillTextInline: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#1D4ED8',
-  },
-  heroJourneyTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginTop: 2,
-  },
-  heroJourneySubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 3,
-    lineHeight: 16,
-  },
-  enterJourneyBtn: {
-    backgroundColor: '#2563EB',
-    paddingVertical: 10,
-    borderRadius: Radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  enterJourneyBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
   },
 
   // STUDY CARD

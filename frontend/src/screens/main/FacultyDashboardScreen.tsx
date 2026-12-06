@@ -62,6 +62,8 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
   const [overview, setOverview] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
+  const [visibleStudentCount, setVisibleStudentCount] = useState(15);
 
   // Student Inspection Modal State
   const [inspectStudent, setInspectStudent] = useState<any>(null);
@@ -196,6 +198,7 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
   };
 
   useEffect(() => {
+    setVisibleStudentCount(15);
     fetchFacultyData();
   }, [selectedYear, selectedSem, selectedCategory]);
 
@@ -355,18 +358,13 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         
         {/* =========================================================================
-            1. PREMIUM FACULTY COMMAND HEADER
+            1. COMPACT FACULTY COMMAND HEADER
         ========================================================================= */}
         <View style={styles.bannerCard}>
           <View style={styles.bannerHeaderRow}>
             <View style={{ flex: 1 }}>
-              <View style={styles.bannerPillRow}>
-                <Text style={styles.bannerTag}>VRSEC ACADEMIC COMMAND</Text>
-                <View style={styles.dotSeparator} />
-                <Text style={styles.bannerSessionText}>2025 - 2026</Text>
-              </View>
-              <Text style={styles.bannerTitle}>Department of {facultyBranch} Engineering</Text>
-              <Text style={styles.bannerFacultyName}>Coordinator: Prof. {facultyName}</Text>
+              <Text style={styles.bannerTitle}>{facultyBranch} Department</Text>
+              <Text style={styles.bannerFacultyName}>Prof. {facultyName} • Verified @vrsec.ac.in</Text>
             </View>
 
             <View style={styles.headerBtnGroup}>
@@ -386,31 +384,12 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
               </TouchableOpacity>
             </View>
           </View>
-          
-          <View style={styles.deptIsolationBadge}>
-            <Text style={styles.deptIsolationText}>
-              🔒 <Text style={{ fontWeight: '800' }}>DEPARTMENT LOCK ACTIVE:</Text> Exclusively managing verified <Text style={{ fontWeight: '800' }}>@{facultyBranch}</Text> (@vrsec.ac.in) cohorts.
-            </Text>
-          </View>
 
-          {/* Quick Metrics Cards */}
-          <View style={styles.metricsGrid}>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>{overview?.totalEligibleStudents || 0}</Text>
-              <Text style={styles.metricLabel}>{facultyBranch} Cohort</Text>
-            </View>
-            <View style={[styles.metricBox, { borderColor: '#FECACA', backgroundColor: '#FFF5F5' }]}>
-              <Text style={[styles.metricVal, { color: '#EF4444' }]}>{slowCount}</Text>
-              <Text style={styles.metricLabel}>⚠️ At-Risk</Text>
-            </View>
-            <View style={[styles.metricBox, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF4' }]}>
-              <Text style={[styles.metricVal, { color: '#059669' }]}>{fastCount}</Text>
-              <Text style={styles.metricLabel}>⭐ Honors</Text>
-            </View>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>{consistentCount}</Text>
-              <Text style={styles.metricLabel}>📘 On Track</Text>
-            </View>
+          <View style={styles.compactSummaryStrip}>
+            <Text style={styles.compactSummaryChip}>Total: {overview?.totalEligibleStudents || 0}</Text>
+            <Text style={[styles.compactSummaryChip, { color: '#DC2626', backgroundColor: '#FEF2F2' }]}>At-Risk: {slowCount}</Text>
+            <Text style={[styles.compactSummaryChip, { color: '#059669', backgroundColor: '#ECFDF5' }]}>Honors: {fastCount}</Text>
+            <Text style={styles.compactSummaryChip}>On Track: {consistentCount}</Text>
           </View>
         </View>
 
@@ -439,50 +418,68 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
         </View>
 
         {/* =========================================================================
-            TAB 1: STUDENT COHORT PROGRESS HUB
+            TAB 1: STUDENT COHORT PROGRESS HUB (CLEAN BUTTON-TO-INSPECT DIRECTORY)
         ========================================================================= */}
         {activeTab === 'STUDENTS' && (
           <View style={styles.progressHubCard}>
             <View style={styles.hubHeaderRow}>
               <View>
-                <Text style={styles.hubHeaderTag}>COHORT MONITORING</Text>
-                <Text style={styles.hubHeaderTitle}>📊 Student Progress Hub</Text>
+                <Text style={styles.hubHeaderTitle}>Student Directory</Text>
+                <Text style={styles.directoryHintText}>Tap View Details on any student to inspect progress</Text>
               </View>
               <View style={styles.hubCountBadge}>
                 <Text style={styles.hubCountText}>{students.length} students</Text>
               </View>
             </View>
 
-            {/* Category Filter Pills */}
-            <Text style={styles.filterSubLabel}>Filter by Academic Category:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryPillsRow}>
-              {CATEGORY_LIST.map((c) => {
-                const isActive = selectedCategory === c.id;
-                let badgeCount = overview?.totalEligibleStudents || 0;
-                if (c.id === 'SLOW_LEARNER') badgeCount = slowCount;
-                if (c.id === 'FAST_LEARNER') badgeCount = fastCount;
-                if (c.id === 'CONSISTENT') badgeCount = consistentCount;
+            {/* Search Input + Collapsible Filter Toggle */}
+            <View style={styles.searchRow}>
+              <TextInput
+                style={styles.searchInput}
+                placeholder={`Search ${facultyBranch} students...`}
+                placeholderTextColor="#94A3B8"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onSubmitEditing={fetchFacultyData}
+              />
+              <TouchableOpacity style={styles.searchBtn} onPress={fetchFacultyData}>
+                <Text style={styles.searchBtnText}>Search</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterToggleBtn, showFilters && styles.filterToggleBtnActive]}
+                onPress={() => setShowFilters((prev) => !prev)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.filterToggleBtnText, showFilters && styles.filterToggleBtnTextActive]}>
+                  {showFilters ? 'Hide Filters' : 'Filters'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-                return (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[styles.categoryPill, isActive && styles.categoryPillActive]}
-                    onPress={() => setSelectedCategory(c.id as any)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
-                      {c.icon} {c.label} ({badgeCount})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            {/* Collapsible Filters Drawer */}
+            {showFilters && (
+              <View style={styles.collapsibleFilterBox}>
+                <Text style={styles.filterSubLabel}>Category:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryPillsRow}>
+                  {CATEGORY_LIST.map((c) => {
+                    const isActive = selectedCategory === c.id;
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        style={[styles.categoryPill, isActive && styles.categoryPillActive]}
+                        onPress={() => setSelectedCategory(c.id as any)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
+                          {c.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
 
-            {/* Year & Semester Filter */}
-            <View style={styles.yearSemRow}>
-              <View style={{ flex: 1, marginRight: 6 }}>
                 <Text style={styles.filterSubLabel}>Academic Year:</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
                   {YEAR_LIST.map((y) => (
                     <TouchableOpacity
                       key={y}
@@ -495,9 +492,7 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
-              </View>
 
-              <View style={{ width: 140 }}>
                 <Text style={styles.filterSubLabel}>Semester:</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                   {SEM_LIST.map((s) => (
@@ -513,24 +508,9 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
                   ))}
                 </ScrollView>
               </View>
-            </View>
+            )}
 
-            {/* Search Input */}
-            <View style={styles.searchRow}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder={`Search ${facultyBranch} students by name or email...`}
-                placeholderTextColor="#94A3B8"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onSubmitEditing={fetchFacultyData}
-              />
-              <TouchableOpacity style={styles.searchBtn} onPress={fetchFacultyData}>
-                <Text style={styles.searchBtnText}>Search</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Student List */}
+            {/* Compact Student Directory List (Details shown ONLY on button click) */}
             {loading ? (
               <ActivityIndicator color={Colors.primary} size="small" style={{ marginVertical: 30 }} />
             ) : students.length === 0 ? (
@@ -538,108 +518,62 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
                 <Text style={styles.emptyEmoji}>📋</Text>
                 <Text style={styles.emptyTitle}>No Students Found</Text>
                 <Text style={styles.emptyText}>
-                  No students match the selected category ({selectedCategory}), year ({selectedYear}), and semester ({selectedSem}).
+                  No students match the selected criteria.
                 </Text>
               </View>
             ) : (
-              students.map((s: any, idx: number) => {
-                const isSlow = s.category === 'SLOW_LEARNER' || s.performanceStatus === 'Needs Attention';
-                const isFast = s.category === 'FAST_LEARNER' || s.performanceStatus === 'High Achiever';
-                const avgProg = Math.round(s.averageProgress || 0);
-                const cgpaVal = s.cgpa != null ? Number(s.cgpa) : 0.0;
+              <>
+                {students.slice(0, visibleStudentCount).map((s: any, idx: number) => {
+                  const isSlow = s.category === 'SLOW_LEARNER' || s.learnerCategory === 'SLOW_LEARNER' || s.performanceStatus === 'Needs Attention';
+                  const isFast = s.category === 'FAST_LEARNER' || s.learnerCategory === 'FAST_LEARNER' || s.performanceStatus === 'High Achiever';
+                  const statusLabel = isSlow ? 'At-Risk' : isFast ? 'Honors' : 'On Track';
 
-                return (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.studentProgressCard,
-                      isSlow && styles.studentCardSlow,
-                      isFast && styles.studentCardFast,
-                    ]}
-                  >
-                    <View style={styles.studentCardTop}>
+                  return (
+                    <View
+                      key={s.id || idx}
+                      style={[
+                        styles.compactStudentRow,
+                        isSlow && styles.compactStudentRowSlow,
+                      ]}
+                    >
                       <View style={[styles.studentAvatar, isSlow && styles.avatarSlow, isFast && styles.avatarFast]}>
                         <Text style={[styles.studentInitial, isSlow && { color: '#EF4444' }, isFast && { color: '#059669' }]}>
-                          {s.name?.charAt(0) || 'S'}
+                          {(s.name || s.username || 'S').charAt(0).toUpperCase()}
                         </Text>
                       </View>
-                      <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={styles.studentName}>{s.name || s.username}</Text>
-                        <Text style={styles.studentEmail}>{s.email}</Text>
-                      </View>
-                      
-                      <View style={[styles.catBadge, isSlow ? styles.catBadgeSlow : isFast ? styles.catBadgeFast : styles.catBadgeNorm]}>
-                        <Text style={[styles.catBadgeText, isSlow ? styles.catTextSlow : isFast ? styles.catTextFast : styles.catTextNorm]}>
-                          {isSlow ? '⚠️ At-Risk' : isFast ? '⭐ Honors' : '📘 On Track'}
+
+                      <View style={{ flex: 1, marginLeft: 10, marginRight: 8 }}>
+                        <Text style={styles.studentName} numberOfLines={1}>
+                          {s.name || s.username}
+                        </Text>
+                        <Text style={styles.compactStudentSub} numberOfLines={1}>
+                          {s.year || s.academicYear || '2nd Year'} • {s.semester || '1st Sem'} • {statusLabel}
                         </Text>
                       </View>
-                    </View>
 
-                    <View style={styles.studentMetaRow}>
-                      <Text style={styles.metaCohortPill}>
-                        {s.year || s.academicYear || '2nd Year'} • {s.semester || '1st Sem'}
-                      </Text>
-                      <View style={[
-                        styles.cgpaBadge,
-                        cgpaVal < 6.5 ? styles.cgpaLow : (cgpaVal >= 8.0 ? styles.cgpaHigh : styles.cgpaMid)
-                      ]}>
-                        <Text style={[
-                          styles.cgpaText,
-                          cgpaVal < 6.5 ? styles.cgpaTextLow : (cgpaVal >= 8.0 ? styles.cgpaTextHigh : styles.cgpaTextMid)
-                        ]}>
-                          CGPA: {cgpaVal > 0 ? cgpaVal.toFixed(2) : 'N/A'}
-                        </Text>
-                      </View>
-                      <Text style={styles.coursesCountText}>
-                        {s.enrolledCoursesCount || 0} courses
-                      </Text>
-                    </View>
-
-                    {/* Progress Bar */}
-                    <View style={styles.progressWrap}>
-                      <View style={styles.progressTextRow}>
-                        <Text style={styles.progressLabel}>Average Course Progress</Text>
-                        <Text style={styles.progressVal}>{avgProg}%</Text>
-                      </View>
-                      <View style={styles.progressBarBg}>
-                        <View
-                          style={[
-                            styles.progressBarFill,
-                            { width: `${Math.min(100, Math.max(0, avgProg))}%` },
-                            isSlow ? { backgroundColor: '#EF4444' } : isFast ? { backgroundColor: '#10B981' } : { backgroundColor: Colors.primary }
-                          ]}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Action Buttons */}
-                    <View style={styles.cardActionsRow}>
                       <TouchableOpacity
-                        style={styles.inspectBtn}
+                        style={styles.viewDetailsBtn}
                         onPress={() => handleInspectStudent(s)}
+                        activeOpacity={0.8}
                       >
-                        <Text style={styles.inspectBtnText}>Inspect Progress →</Text>
+                        <Text style={styles.viewDetailsBtnText}>View Details</Text>
                       </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.noteBtn}
-                        onPress={() => handleOpenNoteModal(s)}
-                      >
-                        <Text style={styles.noteBtnText}>✍️ Note</Text>
-                      </TouchableOpacity>
-
-                      {isSlow && (
-                        <TouchableOpacity
-                          style={styles.remedialActionBtn}
-                          onPress={() => handleOpenRemedialModal(`Foundations of ${facultyBranch}`, s.year || '2nd Year', s.semester || '1st Sem')}
-                        >
-                          <Text style={styles.remedialActionText}>+ Booster</Text>
-                        </TouchableOpacity>
-                      )}
                     </View>
-                  </View>
-                );
-              })
+                  );
+                })}
+
+                {students.length > visibleStudentCount && (
+                  <TouchableOpacity
+                    style={styles.loadMoreBtn}
+                    onPress={() => setVisibleStudentCount((prev) => prev + 15)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.loadMoreBtnText}>
+                      Show More Students ({students.length - visibleStudentCount} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </>
             )}
           </View>
         )}
@@ -776,49 +710,38 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
                   ))}
                 </View>
 
-                {/* At-Risk Students Cards */}
+                {/* At-Risk Students Compact Rows (Click View Details for full breakdown) */}
                 {(ewsData?.students || [])
                   .filter((s: any) => ewsFilter === 'ALL' || s.riskLevel === ewsFilter)
                   .map((st: any, idx: number) => (
-                    <View key={idx} style={[styles.ewsStudentCard, { borderLeftColor: st.riskColor || '#EF4444' }]}>
-                      <View style={styles.ewsCardTopRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.studentName}>{st.username || st.email}</Text>
-                          <Text style={styles.studentEmail}>{st.email} • {st.academicYear} ({st.semester})</Text>
-                        </View>
-                        <View style={[styles.riskScoreBadge, { backgroundColor: st.riskColor || '#EF4444' }]}>
-                          <Text style={styles.riskScoreText}>R_risk: {st.riskScore}</Text>
-                        </View>
+                    <View
+                      key={st.studentId || st.id || idx}
+                      style={[styles.compactStudentRow, { borderLeftWidth: 4, borderLeftColor: st.riskColor || '#EF4444' }]}
+                    >
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text style={styles.studentName} numberOfLines={1}>
+                          {st.username || st.name || st.email}
+                        </Text>
+                        <Text style={styles.compactStudentSub} numberOfLines={1}>
+                          {st.academicYear || 'Cohort'} • Risk Score: {st.riskScore}
+                        </Text>
                       </View>
 
-                      {/* Risk Factors */}
-                      <View style={styles.riskFactorsContainer}>
-                        {(st.riskFactors || []).map((f: string, fIdx: number) => (
-                          <View key={fIdx} style={styles.riskFactorPill}>
-                            <Text style={styles.riskFactorText}>• {f}</Text>
-                          </View>
-                        ))}
-                      </View>
-
-                      {/* Recommended Faculty Action */}
-                      <Text style={styles.recomActionText}>💡 Action: {st.recommendedAction}</Text>
-
-                      {/* Action Buttons */}
-                      <View style={styles.cardActionsRow}>
-                        <TouchableOpacity
-                          style={styles.noteBtn}
-                          onPress={() => handleOpenNoteModal(st)}
-                        >
-                          <Text style={styles.noteBtnText}>✍️ Send Note</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.remedialActionBtn}
-                          onPress={() => handleOpenRemedialModal(`Remedial Core for ${st.username || 'Student'}`, st.academicYear, st.semester)}
-                        >
-                          <Text style={styles.remedialActionText}>🚀 Assign Booster</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <TouchableOpacity
+                        style={styles.viewDetailsBtn}
+                        onPress={() =>
+                          handleInspectStudent({
+                            ...st,
+                            id: st.studentId || st.id,
+                            name: st.username || st.name || st.email,
+                            averageProgress: st.progressPercent,
+                            category: 'SLOW_LEARNER',
+                          })
+                        }
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.viewDetailsBtnText}>View Details</Text>
+                      </TouchableOpacity>
                     </View>
                   ))}
               </>
@@ -1299,7 +1222,7 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
         <SafeAreaView style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Student Progress Audit</Text>
+              <Text style={styles.modalTitle}>Student Details</Text>
               <TouchableOpacity onPress={() => setInspectStudent(null)}>
                 <Text style={styles.closeBtnText}>✕ Close</Text>
               </TouchableOpacity>
@@ -1307,46 +1230,116 @@ export default function FacultyDashboardScreen({ userData, initialTab }: Faculty
 
             {inspectLoading ? (
               <ActivityIndicator color={Colors.primary} size="large" style={{ marginVertical: 30 }} />
-            ) : inspectReport ? (
+            ) : (
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.reportSummaryBox}>
-                  <Text style={styles.reportText}>👤 Name: <Text style={{ fontWeight: '700' }}>{inspectReport.profile?.username || inspectReport.profile?.email}</Text></Text>
-                  <Text style={styles.reportText}>📧 Email: <Text style={{ fontWeight: '700' }}>{inspectReport.profile?.email}</Text></Text>
-                  <Text style={styles.reportText}>🏛️ Department: <Text style={{ fontWeight: '700' }}>{inspectReport.profile?.branch} ({inspectReport.profile?.academicYear})</Text></Text>
-                  <Text style={styles.reportText}>📈 Cumulative CGPA: <Text style={{ fontWeight: '700', color: Colors.primary }}>{inspectReport.profile?.cgpa || 'N/A'}</Text></Text>
-                  <Text style={styles.reportText}>🎯 Quiz Overall Average: <Text style={{ fontWeight: '700', color: '#10B981' }}>{inspectReport.overallAssessmentAverage}%</Text></Text>
+                  <Text style={styles.reportText}>
+                    👤 Name:{' '}
+                    <Text style={{ fontWeight: '700' }}>
+                      {inspectReport?.profile?.username || inspectStudent?.name || inspectStudent?.username || inspectStudent?.email}
+                    </Text>
+                  </Text>
+                  <Text style={styles.reportText}>
+                    📧 Email: <Text style={{ fontWeight: '700' }}>{inspectReport?.profile?.email || inspectStudent?.email}</Text>
+                  </Text>
+                  <Text style={styles.reportText}>
+                    🏛️ Cohort:{' '}
+                    <Text style={{ fontWeight: '700' }}>
+                      {inspectReport?.profile?.branch || facultyBranch} ({inspectReport?.profile?.academicYear || inspectStudent?.year || inspectStudent?.academicYear || 'N/A'} • {inspectReport?.profile?.semester || inspectStudent?.semester || 'N/A'})
+                    </Text>
+                  </Text>
+                  <Text style={styles.reportText}>
+                    📈 CGPA:{' '}
+                    <Text style={{ fontWeight: '700', color: Colors.primary }}>
+                      {inspectReport?.profile?.cgpa ?? inspectStudent?.cgpa ?? 'N/A'}
+                    </Text>
+                  </Text>
+                  <Text style={styles.reportText}>
+                    📊 Avg Course Progress:{' '}
+                    <Text style={{ fontWeight: '700', color: '#0F172A' }}>
+                      {Math.round(inspectStudent?.averageProgress ?? inspectStudent?.progressPercent ?? 0)}%
+                    </Text>
+                  </Text>
+                  {inspectReport?.overallAssessmentAverage != null && (
+                    <Text style={styles.reportText}>
+                      🎯 Quiz Average:{' '}
+                      <Text style={{ fontWeight: '700', color: '#10B981' }}>{inspectReport.overallAssessmentAverage}%</Text>
+                    </Text>
+                  )}
                 </View>
 
-                <TouchableOpacity
-                  style={[styles.noteBtn, { marginBottom: 12, paddingVertical: 8 }]}
-                  onPress={() => {
-                    const st = inspectStudent;
-                    setInspectStudent(null);
-                    handleOpenNoteModal(st);
-                  }}
-                >
-                  <Text style={[styles.noteBtnText, { textAlign: 'center' }]}>✍️ Send Instructor Advisement Note</Text>
-                </TouchableOpacity>
-
-                <Text style={styles.reportSectionTitle}>Active Enrolled Courses ({inspectReport.enrolledCourses?.length || 0})</Text>
-                {(inspectReport.enrolledCourses || []).map((c: any) => (
-                  <View key={c.id} style={styles.reportCourseCard}>
-                    <Text style={styles.reportCourseTitle}>{c.title}</Text>
-                    <Text style={styles.reportCourseMeta}>Progress: {c.progress || 0}% • Phase {c.currentPhase || 1} of {c.totalPhases || 6}</Text>
+                {Array.isArray(inspectStudent?.riskFactors) && inspectStudent.riskFactors.length > 0 && (
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={styles.reportSectionTitle}>Risk Indicators</Text>
+                    <View style={styles.riskFactorsContainer}>
+                      {inspectStudent.riskFactors.map((f: string, fIdx: number) => (
+                        <View key={fIdx} style={styles.riskFactorPill}>
+                          <Text style={styles.riskFactorText}>• {f}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                ))}
+                )}
 
-                <Text style={styles.reportSectionTitle}>Recent Quiz Attempts ({inspectReport.quizAttempts?.length || 0})</Text>
-                {(inspectReport.quizAttempts || []).map((a: any) => (
-                  <View key={a.id} style={styles.reportAttemptCard}>
-                    <Text style={styles.reportAttemptTopic} numberOfLines={1}>{a.topic || 'Phase Quiz'}</Text>
-                    <Text style={[styles.reportAttemptScore, { color: a.passed ? '#10B981' : '#EF4444' }]}>
-                      {a.score}/{a.totalQuestions} ({a.percentage}%) {a.passed ? '✓' : '✗'}
-                    </Text>
-                  </View>
-                ))}
+                <View style={styles.detailsActionsRow}>
+                  <TouchableOpacity
+                    style={[styles.noteBtn, { flex: 1, paddingVertical: 10, alignItems: 'center' }]}
+                    onPress={() => {
+                      const st = inspectStudent;
+                      setInspectStudent(null);
+                      handleOpenNoteModal(st);
+                    }}
+                  >
+                    <Text style={styles.noteBtnText}>✍️ Send Note</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.remedialActionBtn, { flex: 1, paddingVertical: 10, alignItems: 'center' }]}
+                    onPress={() => {
+                      const st = inspectStudent;
+                      setInspectStudent(null);
+                      handleOpenRemedialModal(
+                        `Foundations of ${facultyBranch}`,
+                        st?.year || st?.academicYear || '2nd Year',
+                        st?.semester || '1st Sem'
+                      );
+                    }}
+                  >
+                    <Text style={styles.remedialActionText}>🚀 Assign Booster</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.reportSectionTitle}>
+                  Enrolled Courses ({inspectReport?.enrolledCourses?.length ?? inspectStudent?.enrolledCoursesCount ?? 0})
+                </Text>
+                {(inspectReport?.enrolledCourses || []).length === 0 ? (
+                  <Text style={styles.emptyText}>No detailed course breakdown available.</Text>
+                ) : (
+                  (inspectReport?.enrolledCourses || []).map((c: any) => (
+                    <View key={c.id} style={styles.reportCourseCard}>
+                      <Text style={styles.reportCourseTitle}>{c.title}</Text>
+                      <Text style={styles.reportCourseMeta}>
+                        Progress: {c.progress || 0}% • Phase {c.currentPhase || 1} of {c.totalPhases || 6}
+                      </Text>
+                    </View>
+                  ))
+                )}
+
+                <Text style={styles.reportSectionTitle}>Recent Quiz Attempts ({inspectReport?.quizAttempts?.length || 0})</Text>
+                {(inspectReport?.quizAttempts || []).length === 0 ? (
+                  <Text style={styles.emptyText}>No quiz attempts recorded yet.</Text>
+                ) : (
+                  (inspectReport?.quizAttempts || []).map((a: any) => (
+                    <View key={a.id} style={styles.reportAttemptCard}>
+                      <Text style={styles.reportAttemptTopic} numberOfLines={1}>{a.topic || 'Phase Quiz'}</Text>
+                      <Text style={[styles.reportAttemptScore, { color: a.passed ? '#10B981' : '#EF4444' }]}>
+                        {a.score}/{a.totalQuestions} ({a.percentage}%) {a.passed ? '✓' : '✗'}
+                      </Text>
+                    </View>
+                  ))
+                )}
               </ScrollView>
-            ) : null}
+            )}
           </View>
         </SafeAreaView>
       </Modal>
@@ -2434,5 +2427,104 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
     paddingHorizontal: 20,
+  },
+  compactSummaryStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  compactSummaryChip: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  directoryHintText: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  filterToggleBtn: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: Radii.md,
+    justifyContent: 'center',
+  },
+  filterToggleBtnActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
+  },
+  filterToggleBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  filterToggleBtnTextActive: {
+    color: '#2563EB',
+  },
+  collapsibleFilterBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: Radii.md,
+    padding: 10,
+    marginBottom: 12,
+  },
+  compactStudentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: Radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  compactStudentRowSlow: {
+    borderColor: '#FECACA',
+    backgroundColor: '#FFFDFD',
+  },
+  compactStudentSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  viewDetailsBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radii.md,
+  },
+  viewDetailsBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  loadMoreBtn: {
+    marginTop: 6,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: Radii.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  loadMoreBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  detailsActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
   },
 });

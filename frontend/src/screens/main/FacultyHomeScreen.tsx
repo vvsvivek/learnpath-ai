@@ -51,26 +51,21 @@ export default function FacultyHomeScreen({ userData, onNavigateTab }: FacultyHo
         
         {/* Welcome Header Banner */}
         <View style={styles.headerCard}>
-          <Text style={styles.headerSubtitle}>🏛️ Siddhartha Academy • VRSEC Faculty</Text>
+          <Text style={styles.headerSubtitle}>VRSEC FACULTY • {facultyBranch} DEPARTMENT</Text>
           <Text style={styles.headerTitle}>Welcome, {facultyName} 👋</Text>
           <Text style={styles.headerDesc}>
-            Department: <Text style={{ fontWeight: '800', color: '#FFFFFF' }}>{facultyBranch} Engineering</Text> • Exclusively monitoring verified <Text style={{ fontWeight: '800', color: '#93C5FD' }}>@{facultyBranch}</Text> (@vrsec.ac.in) learners.
+            Monitoring verified {facultyBranch} (@vrsec.ac.in) student cohorts.
           </Text>
         </View>
 
         {/* Real-time Department Cohort Overview */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <View>
-              <Text style={styles.cardTitle}>📊 Verified {facultyBranch} Student Engagement</Text>
-              <Text style={styles.cardSub}>
-                Strict Department Isolation: Only students belonging to {facultyBranch} are shown.
-              </Text>
-            </View>
+            <Text style={styles.cardTitle}>📊 {facultyBranch} Cohort Summary</Text>
           </View>
 
           {loading ? (
-            <ActivityIndicator color={Colors.primary} size="small" style={{ marginVertical: 20 }} />
+            <ActivityIndicator color={Colors.primary} size="small" style={{ marginVertical: 16 }} />
           ) : (
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
@@ -82,19 +77,19 @@ export default function FacultyHomeScreen({ userData, onNavigateTab }: FacultyHo
                 <Text style={[styles.statNumber, { color: Colors.danger }]}>
                   {slowCount}
                 </Text>
-                <Text style={styles.statLabel}>⚠️ Slow Learners</Text>
+                <Text style={styles.statLabel}>Slow Learners</Text>
               </View>
 
               <View style={[styles.statBox, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF4' }]}>
                 <Text style={[styles.statNumber, { color: '#059669' }]}>
                   {fastCount}
                 </Text>
-                <Text style={styles.statLabel}>⭐ Fast Learners</Text>
+                <Text style={styles.statLabel}>Fast Learners</Text>
               </View>
 
               <View style={styles.statBox}>
                 <Text style={styles.statNumber}>{consistentCount}</Text>
-                <Text style={styles.statLabel}>📘 Consistent</Text>
+                <Text style={styles.statLabel}>Consistent</Text>
               </View>
             </View>
           )}
@@ -102,134 +97,73 @@ export default function FacultyHomeScreen({ userData, onNavigateTab }: FacultyHo
 
         {/* Faculty Command Center Shortcuts */}
         <View style={styles.actionSectionHeader}>
-          <Text style={styles.actionSectionTitle}>⚡ Department Command Center</Text>
-          <Text style={styles.actionSectionSub}>Direct one-click access to all advanced institutional monitoring engines</Text>
+          <Text style={styles.actionSectionTitle}>Department Command Center</Text>
+          <Text style={styles.actionSectionSub}>Tap any workspace below to open</Text>
         </View>
 
         <View style={styles.actionGrid}>
-          {/* Card 1: Student Cohort Progress Hub */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Courses', 'STUDENTS')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>👥</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#1D4ED8' }]}>Active Cohort</Text>
+          {[
+            {
+              tab: 'Courses',
+              subTab: 'STUDENTS',
+              icon: '👥',
+              title: 'Student Cohort Progress Hub',
+              desc: 'Search cohort & tap View Details per student',
+            },
+            {
+              tab: 'Courses',
+              subTab: 'HEATMAP',
+              icon: '🔥',
+              title: 'Curriculum Concept Heatmap',
+              desc: 'Unit retention & lecture focus topics',
+            },
+            {
+              tab: 'Courses',
+              subTab: 'EARLY_WARNING',
+              icon: '⚠️',
+              title: 'At-Risk Early Warning System',
+              desc: 'Identify at-risk learners & send boosters',
+            },
+            {
+              tab: 'Courses',
+              subTab: 'ASSESSMENT',
+              icon: '📝',
+              title: 'AI Assessment Studio',
+              desc: 'Create & publish custom department quizzes',
+            },
+            {
+              tab: 'Courses',
+              subTab: 'OBE_MATRIX',
+              icon: '🎯',
+              title: 'Outcome-Based Education (OBE) Matrix',
+              desc: 'CO1-CO5 attainment & NBA/NAAC metrics',
+            },
+            {
+              tab: 'Chat',
+              subTab: undefined,
+              icon: '🤖',
+              title: 'Faculty AI Advisor',
+              desc: `Ask cohort performance questions for ${facultyBranch}`,
+            },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.title}
+              style={styles.compactMenuCard}
+              onPress={() => onNavigateTab(item.tab, item.subTab)}
+              activeOpacity={0.82}
+            >
+              <View style={styles.compactMenuIconBox}>
+                <Text style={styles.actionIcon}>{item.icon}</Text>
               </View>
-            </View>
-            <Text style={styles.actionTitle}>Student Cohort Progress Hub</Text>
-            <Text style={styles.actionDesc}>
-              Filter Slow Learners, Fast Learners, Year/Sem cohorts, send direct instructor notes, and push remedial modules.
-            </Text>
-            <Text style={styles.actionLink}>Open Cohort Hub →</Text>
-          </TouchableOpacity>
-
-          {/* Card 2: Concept Difficulty Heatmap & AI Lecture Guidance */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Courses', 'HEATMAP')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>🔥</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#C2410C' }]}>AI Pedagogy</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.actionTitle}>{item.title}</Text>
+                <Text style={styles.compactMenuDesc} numberOfLines={1}>
+                  {item.desc}
+                </Text>
               </View>
-            </View>
-            <Text style={styles.actionTitle}>Curriculum Concept Heatmap</Text>
-            <Text style={styles.actionDesc}>
-              Cohort retention % across syllabus units, tomorrow's lecture focus suggestions, and 1-click remedial push.
-            </Text>
-            <Text style={styles.actionLink}>View Concept Heatmap →</Text>
-          </TouchableOpacity>
-
-          {/* Card 3: At-Risk Early Warning System */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Courses', 'EARLY_WARNING')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>⚠️</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#DC2626' }]}>EWS Alert</Text>
-              </View>
-            </View>
-            <Text style={styles.actionTitle}>At-Risk Early Warning System</Text>
-            <Text style={styles.actionDesc}>
-              Predictive risk scoring R_risk, fail-probability alerts, risk factor badges, and instant proactive interventions.
-            </Text>
-            <Text style={styles.actionLink}>Launch Early Warning →</Text>
-          </TouchableOpacity>
-
-          {/* Card 4: AI Assessment Studio */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Courses', 'ASSESSMENT')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>📝</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#7C3AED' }]}>Bloom's L1-L5</Text>
-              </View>
-            </View>
-            <Text style={styles.actionTitle}>AI Assessment Studio</Text>
-            <Text style={styles.actionDesc}>
-              Generate, edit, and broadcast custom departmental quizzes with tiered cognitive Bloom's taxonomy tags.
-            </Text>
-            <Text style={styles.actionLink}>Open Quiz Studio →</Text>
-          </TouchableOpacity>
-
-          {/* Card 5: NBA / NAAC OBE Attainment Matrix */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Courses', 'OBE_MATRIX')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>🎯</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#047857' }]}>NBA / NAAC</Text>
-              </View>
-            </View>
-            <Text style={styles.actionTitle}>Outcome-Based Education (OBE) Matrix</Text>
-            <Text style={styles.actionDesc}>
-              Real-time CO1-CO5 attainment percentages, PO1-PO12 mapping, and Level 1/2/3 accreditation compliance.
-            </Text>
-            <Text style={styles.actionLink}>Inspect OBE Matrix →</Text>
-          </TouchableOpacity>
-
-          {/* Card 6: Faculty AI Institutional Advisor */}
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => onNavigateTab('Chat')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionIcon}>🤖</Text>
-              <View style={[styles.actionBadge, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                <Text style={[styles.actionBadgeText, { color: '#475569' }]}>AI Advisor</Text>
-              </View>
-            </View>
-            <Text style={styles.actionTitle}>Faculty AI Advisor</Text>
-            <Text style={styles.actionDesc}>
-              Ask real-time analytical questions about {facultyBranch} student performance trends, pass rates, and syllabus pacing.
-            </Text>
-            <Text style={styles.actionLink}>Launch AI Advisor →</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Instructions Card */}
-        <View style={styles.instructionsCard}>
-          <Text style={styles.instructTitle}>💡 Faculty Department Guidelines</Text>
-          <Text style={styles.instructText}>
-            • <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>Student Progress Hub:</Text> Open the Courses tab to access the multi-parameter filter (Slow Learners, Fast Learners, Year-wise, Semester-wise).{'\n'}
-            • <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>Department Privacy:</Text> Faculty members only see students from their own registered department ({facultyBranch}).{'\n'}
-            • <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>Automated Remediation:</Text> Students scoring &lt;= 60% or with CGPA &lt; 6.5 are highlighted as Slow Learners so faculty can assign remedial modules directly.
-          </Text>
+              <Text style={styles.compactMenuArrow}>›</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
       </ScrollView>
@@ -335,69 +269,46 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   actionGrid: {
-    gap: Spacing.sm,
+    gap: 8,
     marginBottom: Spacing.md,
   },
-  actionCard: {
+  compactMenuCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
+    borderRadius: Radii.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: Colors.border,
     ...Shadows.small,
   },
-  actionCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  compactMenuIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: Radii.md,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
-    marginBottom: 6,
+    justifyContent: 'center',
+    marginRight: 12,
   },
-  actionBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radii.full,
-    borderWidth: 1,
+  compactMenuDesc: {
+    fontSize: Typography.caption.fontSize,
+    color: Colors.textSecondary,
+    marginTop: 1,
   },
-  actionBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+  compactMenuArrow: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: '#94A3B8',
+    marginLeft: 8,
   },
   actionIcon: {
-    fontSize: 22,
+    fontSize: 20,
   },
   actionTitle: {
     fontSize: Typography.body.fontSize,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    marginBottom: 2,
-  },
-  actionDesc: {
-    fontSize: Typography.caption.fontSize,
-    color: Colors.textSecondary,
-    marginBottom: 6,
-    lineHeight: 15,
-  },
-  actionLink: {
-    fontSize: Typography.caption.fontSize,
     fontWeight: '700',
-    color: Colors.primary,
-  },
-  instructionsCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  instructTitle: {
-    fontSize: Typography.caption.fontSize,
-    fontWeight: '800',
     color: Colors.textPrimary,
-    marginBottom: 6,
-  },
-  instructText: {
-    fontSize: Typography.caption.fontSize,
-    color: Colors.textSecondary,
-    lineHeight: 18,
   },
 });

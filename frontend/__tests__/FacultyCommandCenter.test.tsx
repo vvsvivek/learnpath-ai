@@ -113,6 +113,23 @@ jest.mock('../src/services/api', () => ({
         },
       ],
     }),
+    getStudentReport: jest.fn().mockResolvedValue({
+      profile: {
+        username: 'V. Rahul Sharma',
+        email: '21071a0501@vrsec.ac.in',
+        branch: 'CSE',
+        academicYear: '3rd Year',
+        semester: '1st Sem',
+        cgpa: 5.8,
+      },
+      overallAssessmentAverage: 48,
+      enrolledCourses: [
+        { id: 1, title: 'Operating Systems', progress: 35, currentPhase: 2, totalPhases: 6 },
+      ],
+      quizAttempts: [
+        { id: 10, topic: 'Process Synchronization', score: 4, totalQuestions: 10, percentage: 40, passed: false },
+      ],
+    }),
   },
 }));
 
@@ -195,5 +212,43 @@ describe('Faculty Command Center & Advanced Academic Tools', () => {
     const str = JSON.stringify(renderer!.toJSON());
     expect(str).toContain('NBA / NAAC OBE Matrix');
     expect(str).toContain('ACCREDITATION COMPLIANCE');
+  });
+
+  it('keeps student list compact without inline detail clutter and opens Student Details only on button click', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <FacultyDashboardScreen userData={mockUserData} initialTab="STUDENTS" />
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const initialStr = JSON.stringify(renderer!.toJSON());
+    expect(initialStr).toContain('V. Rahul Sharma');
+    expect(initialStr).toContain('View Details');
+    // Clumsy inline detail bars/scores must NOT be rendered until View Details is clicked
+    expect(initialStr).not.toContain('Average Course Progress');
+    expect(initialStr).not.toContain('Process Synchronization');
+
+    const root = renderer!.root;
+    const buttons = root.findAll((node) => typeof node.props?.onPress === 'function');
+    const detailBtn = buttons.find((btn) =>
+      btn.findAll((child) => Array.isArray(child.children) && child.children.join('').includes('View Details')).length > 0
+    );
+    expect(detailBtn).toBeDefined();
+
+    await act(async () => {
+      detailBtn!.props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const { api } = require('../src/services/api');
+    expect(api.getStudentReport).toHaveBeenCalledWith(101);
+    const modalStr = JSON.stringify(renderer!.toJSON());
+    expect(modalStr).toContain('Student Details');
+    expect(modalStr).toContain('Operating Systems');
+    expect(modalStr).toContain('Process Synchronization');
   });
 });

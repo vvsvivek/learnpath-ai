@@ -76,3 +76,9 @@ frontend/.bundle/
 scratch/
 scratch_test/
 tools/
+
+# EPICS Report & Poster Helpers (keep local only)
+Overleaf-Report-Fix/
+scripts/copy_assets.ps1
+scripts/create_zip.ps1
+scripts/generate_*.ps1

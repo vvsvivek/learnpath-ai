@@ -1,0 +1,47 @@
+SOFTWARE REQUIREMENTS ANALYSIS
+
+Functional Requirements
+
+Formal specifications aligned TypeScript mobile components, Spring Boot REST controllers, and Supabase PostgreSQL constraints across every engineering sprint. Consultations at NICE Institute yielded six primary functional requirements summarized in Table X.
+
+1.24
+
+FR001: Role-Separated Authentication and Cryptographic Storage
+
+Registration maintains clean access separation between general public learners and verified faculty. External students sign up freely with any valid email address, whereas Faculty registration and login validate approved institutional accounts (@siddhartha.ac.in or pre-authorized instructors). Password verification enforces PBKDF2 digests via AuthService, while six-digit Brevo OTPs persist exclusively as 128-character keyed HMAC-SHA256 hashes verified in constant time prior to minting 24-hour signed JWT tokens.
+
+FR002 & FR003: Continuous Pacing, Anti-Garbage Validation, and Course Affinity
+
+Subject enrollment validates search queries against anti-garbage rules rejecting pure digits, 5+ consecutive consonant clusters, and repeated characters, while normalizing standard acronyms (os, dbms, dsa, aiml, cloud). Validated subjects pass into LearningPathService.calculateDynamicPhaseCount ($3$ to $6$ phases across CGPA $C  [4.0, 10.0]$) and client parity routines in academicData.ts. Meanwhile, calculateCourseAffinityScore ranks unenrolled subjects by branch alignment, exact semester progression, CGPA fit, area-of-interest keywords, and per-student entropy.
+
+FR004: Masked Quizzes and Strict $> 60%$ Progression Gates
+
+Phase 1 opens upon enrollment, whereas Phases $2  P(C)$ remain locked until the student submits a server-graded 10-question assessment (QuizController) achieving strictly $> 60%$ ($ 7/10$). Answer keys remain excluded from client payloads until submission, and missed concept tags log automatically to topic_performance.
+
+FR005 & FR006: Quota-Governed AI Tutor and Faculty EWS Analytics
+
+Students query contextual debugging assistance guarded by AiConcurrencyLimiter, AiRateLimitTracker, and AiTokenBudgetManager. Authenticated instructors unlock college branding (Siddhartha Academy of Higher Education), weighted EWS jeopardy tiers (HIGH_RISK, MODERATE_RISK, LOW_RISK), button-triggered student detail modals, OBE PO1--PO5 metrics, and cohort elective assignment broadcasts.
+
+Non-Functional Requirements
+
+Operational quality criteria ensure reliable mobile responsiveness and cloud stability under free-tier quotas (Table X).
+
+1.24
+
+Release Android packaging sets usesCleartextTraffic="false" inside AndroidManifest.xml to block plaintext HTTP requests on untrusted networks, while Spring Security rejects student tokens hitting /api/faculty/** or /api/main/quiz/schema endpoints with HTTP 403.
+
+System Requirements
+
+Deployment spans Android smartphones and free-tier cloud containers:
+
+    - Android Client Hardware: Android 7.0+ (API 24 minimum, compile SDK 37, target API 36), Quad-Core ARM CPU ($ 1.8$ GHz), 2 GB RAM minimum (3 GB recommended), 150 MB free storage for the 70.86 MB V2-signed release APK, and Wi-Fi or 4G/5G connectivity.
+    - Cloud Application Container: Render Linux container with 0.5 shared vCPU and 512 MB RAM running OpenJDK 17 constrained by JVM flag -Xmx384m.
+    - Managed Database Cluster: Supabase PostgreSQL 15 instance with SSL connection pooling via HikariCP and Row-Level Security enforcement across 26 tables.
+
+Software Requirements
+
+Development and deployment rely on open-source frameworks and managed APIs:
+
+    - Mobile Client: React Native with TypeScript, React Navigation, react-native-svg, react-native-safe-area-context, Axios, Jest, and AsyncStorage, built via Gradle 9.4.1.
+    - Backend Stack: Java 17 LTS, Spring Boot 3, Spring Security 6, Spring Data JPA, Apache Maven Wrapper (mvnw), and JUnit 5 / MockMvc suites.
+    - External Cloud Services: Groq Cloud REST API (openai/gpt-oss-120b) with OpenAI and Gemini provider abstractions in AiProviderRouter, plus Brevo HTTP v3 / SMTP relay for OTP dispatch.

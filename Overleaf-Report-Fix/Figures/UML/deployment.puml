@@ -1,0 +1,41 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+node "Android Device (Client Hardware)" <<Mobile>> {
+    artifact "learnpath-ai-test-v3.apk" {
+        component [React Native UI Runtime]
+        component [AsyncStorage Key-Value Store]
+    }
+}
+
+node "Render Cloud Container (Ubuntu Linux)" <<Cloud Server>> {
+    node "JVM (Java 17 OpenJDK)" {
+        artifact "learning-platform-backend.jar" {
+            component [Spring Boot 3 Web Application]
+            component [Spring Security JWT Filter]
+            component [TokenBucket Rate Limiter Engine]
+        }
+    }
+}
+
+node "Supabase Managed Platform" <<Database Cloud>> {
+    database "PostgreSQL 15 Relational DB" {
+        [ACID Storage Engine]
+        [Connection Pool (HikariCP)]
+    }
+}
+
+node "Groq Cloud Infrastructure" <<AI Accelerator>> {
+    cloud "Groq LPU Tensor Cluster" {
+        [openai/gpt-oss-120b Engine]
+    }
+}
+
+[React Native UI Runtime] -- [Spring Security JWT Filter] : HTTPS / TLS 1.3 (Port 443)
+[Spring Boot 3 Web Application] -- [Connection Pool (HikariCP)] : JDBC / TLS (Port 5432)
+[TokenBucket Rate Limiter Engine] -- [openai/gpt-oss-120b Engine] : HTTP/2 REST API
+@enduml

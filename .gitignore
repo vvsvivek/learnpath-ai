@@ -69,3 +69,10 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Local Scratch, Bundle Cache & Build Tooling
+extracted_presentation/
+frontend/.bundle/
+scratch/
+scratch_test/
+tools/

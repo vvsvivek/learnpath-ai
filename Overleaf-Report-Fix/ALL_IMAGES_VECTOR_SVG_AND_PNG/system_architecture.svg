@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 780" width="100%" height="100%" style="background:#FFFFFF; font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 11 6 L 1 10 z" fill="#000000"/>
+    </marker>
+    <marker id="arrow-start" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 11 2 L 1 6 L 11 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+
+  <!-- Title Banner -->
+  <rect x="30" y="15" width="1100" height="48" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+  <text x="580" y="36" text-anchor="middle" font-size="16" font-weight="700" fill="#000000" letter-spacing="0.5">LearnPath AI — Comprehensive Multi-Tier Platform Architecture</text>
+  <text x="580" y="52" text-anchor="middle" font-size="12" fill="#333333">Enterprise Flow: Android Client Layer • Spring Boot 3 Middleware • PostgreSQL Persistence • Groq Cloud Inference</text>
+
+  <!-- ========================================== -->
+  <!-- TIER 1: CLIENT PRESENTATION LAYER (Top L)  -->
+  <!-- ========================================== -->
+  <g id="tier1_client">
+    <rect x="30" y="78" width="500" height="300" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+    <rect x="30" y="78" width="500" height="34" rx="4" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="45" y="101" font-size="14" font-weight="700" fill="#000000">TIER 1: CLIENT PRESENTATION LAYER (Mobile Frontend)</text>
+
+    <!-- Sub-box 1.1: React Native Core -->
+    <rect x="45" y="124" width="235" height="110" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="162" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">React Native Mobile Client</text>
+    <text x="57" y="170" font-size="11.5" fill="#222222">• Native Android Bridge (60 FPS UI)</text>
+    <text x="57" y="192" font-size="11.5" fill="#222222">• Dynamic Syllabus Card Views</text>
+    <text x="57" y="214" font-size="11.5" fill="#222222">• Phase Quiz Interface (&gt;= 60%)</text>
+
+    <!-- Sub-box 1.2: AsyncStorage -->
+    <rect x="295" y="124" width="220" height="110" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="405" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">AsyncStorage Local Store</text>
+    <text x="307" y="170" font-size="11.5" fill="#222222">• Encrypted JWT Auth Storage</text>
+    <text x="307" y="192" font-size="11.5" fill="#222222">• Local Student Profile Cache</text>
+    <text x="307" y="214" font-size="11.5" fill="#222222">• Offline State Recovery</text>
+
+    <!-- Internal Arrow T1.1 -> T1.2 -->
+    <line x1="280" y1="179" x2="295" y2="179" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Sub-box 1.3: Navigation & Chat Drawer -->
+    <rect x="45" y="246" width="470" height="116" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="280" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">TypeScript &amp; React Navigation Stack</text>
+    <text x="57" y="292" font-size="11.5" fill="#222222">• Student vs. Faculty Role-Based Tab Navigator (Auth Guarded)</text>
+    <text x="57" y="314" font-size="11.5" fill="#222222">• Interactive AI Tutor Chat Drawer with Latency &amp; Rate Timer Clock</text>
+    <text x="57" y="336" font-size="11.5" fill="#222222">• Redux / React Context Session State Manager</text>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- TIER 2: MIDDLEWARE LAYER (Top R)           -->
+  <!-- ========================================== -->
+  <g id="tier2_middleware">
+    <rect x="630" y="78" width="500" height="300" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+    <rect x="630" y="78" width="500" height="34" rx="4" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="645" y="101" font-size="14" font-weight="700" fill="#000000">TIER 2: APPLICATION MIDDLEWARE (Spring Boot 3)</text>
+
+    <!-- Sub-box 2.1: Spring Security -->
+    <rect x="645" y="124" width="230" height="110" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="760" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">Spring Security &amp; JWT Filter</text>
+    <text x="657" y="170" font-size="11.5" fill="#222222">• Stateless JWT Authentication</text>
+    <text x="657" y="192" font-size="11.5" fill="#222222">• Domain Whitelist Validation</text>
+    <text x="657" y="214" font-size="11.5" fill="#222222">• Role-Based Access Control</text>
+
+    <!-- Sub-box 2.2: Adaptive Syllabus Engine -->
+    <rect x="888" y="124" width="227" height="110" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1001" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">Adaptive Syllabus Engine</text>
+    <text x="900" y="170" font-size="11.5" fill="#222222">• CGPA Track Evaluation</text>
+    <text x="900" y="192" font-size="11.5" fill="#222222">• Remedial / Standard / Honors</text>
+    <text x="900" y="214" font-size="11.5" fill="#222222">• 4-Phase Topic Decomposition</text>
+
+    <!-- Internal Arrow T2.1 -> T2.2 -->
+    <line x1="875" y1="179" x2="888" y2="179" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Sub-box 2.3: Rate Limiter -->
+    <rect x="645" y="246" width="230" height="116" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="760" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">TokenBucket Rate Limiter</text>
+    <text x="657" y="292" font-size="11.5" fill="#222222">• 8,000 TPM Budget Guard</text>
+    <text x="657" y="314" font-size="11.5" fill="#222222">• Concurrency Gate (Max 3)</text>
+    <text x="657" y="336" font-size="11.5" fill="#222222">• 5 QPM Per-User Sliding Window</text>
+
+    <!-- Sub-box 2.4: Groq Client -->
+    <rect x="888" y="246" width="227" height="116" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1001" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">Groq LPU HTTP/2 Client</text>
+    <text x="900" y="292" font-size="11.5" fill="#222222">• Reactive WebClient (Non-blocking)</text>
+    <text x="900" y="314" font-size="11.5" fill="#222222">• Strict JSON Schema Parser</text>
+    <text x="900" y="336" font-size="11.5" fill="#222222">• Exponential Backoff Retry</text>
+
+    <!-- Internal Arrow T2.3 -> T2.4 -->
+    <line x1="875" y1="304" x2="888" y2="304" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- CONNECTOR: TIER 1 <--> TIER 2              -->
+  <!-- ========================================== -->
+  <line x1="530" y1="180" x2="630" y2="180" stroke="#000000" stroke-width="2" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+  <rect x="542" y="156" width="76" height="48" rx="3" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="580" y="173" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">HTTPS / REST</text>
+  <text x="580" y="189" text-anchor="middle" font-size="10.5" fill="#333333">Bearer JWT</text>
+  <text x="580" y="200" text-anchor="middle" font-size="9.5" fill="#555555">TLS 1.3</text>
+
+  <!-- ========================================== -->
+  <!-- TIER 3: DATABASE PERSISTENCE (Bottom L)    -->
+  <!-- ========================================== -->
+  <g id="tier3_database">
+    <rect x="30" y="420" width="530" height="335" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+    <rect x="30" y="420" width="530" height="34" rx="4" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="45" y="443" font-size="14" font-weight="700" fill="#000000">TIER 3: DATABASE PERSISTENCE LAYER (Supabase Cloud)</text>
+
+    <text x="295" y="475" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">PostgreSQL 15 Relational Database Schema</text>
+
+    <!-- Table 1: users -->
+    <rect x="45" y="488" width="240" height="85" rx="3" fill="#FAFAFA" stroke="#000000" stroke-width="1.2"/>
+    <text x="165" y="508" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">users</text>
+    <line x1="45" y1="515" x2="285" y2="515" stroke="#CCCCCC" stroke-width="1"/>
+    <text x="55" y="533" font-size="11" fill="#222222">• id (PK), email (UNIQUE), role</text>
+    <text x="55" y="552" font-size="11" fill="#222222">• password_hash, is_verified</text>
+    <text x="55" y="567" font-size="10" fill="#666666">Domain: @vrsec / @siddhartha</text>
+
+    <!-- Table 2: student_profiles -->
+    <rect x="300" y="488" width="245" height="85" rx="3" fill="#FAFAFA" stroke="#000000" stroke-width="1.2"/>
+    <text x="422" y="508" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">student_profiles</text>
+    <line x1="300" y1="515" x2="545" y2="515" stroke="#CCCCCC" stroke-width="1"/>
+    <text x="310" y="533" font-size="11" fill="#222222">• id (PK), user_id (FK), full_name</text>
+    <text x="310" y="552" font-size="11" fill="#222222">• cgpa (NUMERIC), department</text>
+    <text x="310" y="567" font-size="10" fill="#666666">year, semester, track_type</text>
+
+    <!-- Table 3: learning_paths -->
+    <rect x="45" y="585" width="240" height="95" rx="3" fill="#FAFAFA" stroke="#000000" stroke-width="1.2"/>
+    <text x="165" y="605" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">learning_paths</text>
+    <line x1="45" y1="612" x2="285" y2="612" stroke="#CCCCCC" stroke-width="1"/>
+    <text x="55" y="630" font-size="11" fill="#222222">• id (PK), student_id (FK)</text>
+    <text x="55" y="649" font-size="11" fill="#222222">• subject_name, track_type</text>
+    <text x="55" y="668" font-size="11" fill="#222222">• syllabus_json (JSONB 4-Phases)</text>
+
+    <!-- Table 4: quiz_attempts & ai_logs -->
+    <rect x="300" y="585" width="245" height="95" rx="3" fill="#FAFAFA" stroke="#000000" stroke-width="1.2"/>
+    <text x="422" y="605" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">quiz_attempts &amp; ai_tutor_logs</text>
+    <line x1="300" y1="612" x2="545" y2="612" stroke="#CCCCCC" stroke-width="1"/>
+    <text x="310" y="630" font-size="11" fill="#222222">• path_id (FK), score, passed</text>
+    <text x="310" y="649" font-size="11" fill="#222222">• query_text, response_text</text>
+    <text x="310" y="668" font-size="11" fill="#222222">• tokens_used, latency_ms</text>
+
+    <!-- DB Footer Banner -->
+    <rect x="45" y="692" width="500" height="48" rx="3" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+    <text x="295" y="711" text-anchor="middle" font-size="11.5" font-weight="700" fill="#000000">HikariCP High-Performance Connection Pool (Max 20 Conn)</text>
+    <text x="295" y="730" text-anchor="middle" font-size="11" fill="#444444">PostgreSQL 15 Cloud Managed • ACID Transactions • SSL Secured</text>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- TIER 4: AI INFERENCE LAYER (Bottom R)      -->
+  <!-- ========================================== -->
+  <g id="tier4_ai">
+    <rect x="600" y="420" width="530" height="335" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+    <rect x="600" y="420" width="530" height="34" rx="4" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="615" y="443" font-size="14" font-weight="700" fill="#000000">TIER 4: AI INFERENCE LAYER (Groq Cloud LPU)</text>
+
+    <!-- Sub-box 4.1: Groq Tensor Acceleration Cluster -->
+    <rect x="615" y="468" width="500" height="135" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="865" y="493" text-anchor="middle" font-size="13.5" font-weight="700" fill="#000000">Groq LPU Tensor Acceleration Cluster</text>
+    <text x="635" y="520" font-size="12" font-weight="700" fill="#111111">openai/gpt-oss-120b Model Engine</text>
+    <text x="635" y="542" font-size="11.5" fill="#222222">• 4-Phase Personalized Syllabus Decomposition Algorithm</text>
+    <text x="635" y="564" font-size="11.5" fill="#222222">• Bloom's Taxonomy Cognitive Questioning &amp; Assessment</text>
+    <text x="635" y="586" font-size="11.5" fill="#222222">• Strict JSON Output Parsing &amp; Academic Integrity Validation</text>
+
+    <!-- Sub-box 4.2: Inference Performance Metrics -->
+    <rect x="615" y="616" width="500" height="124" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="865" y="641" text-anchor="middle" font-size="13.5" font-weight="700" fill="#000000">Ultra-Low Latency Inference Stream</text>
+    <text x="635" y="668" font-size="11.5" fill="#222222">• Instant Generation Speed: ~500 Tokens / Second</text>
+    <text x="635" y="690" font-size="11.5" fill="#222222">• Mean End-to-End Latency: &lt; 2.50 Seconds (vs. 8s–12s on standard GPUs)</text>
+    <text x="635" y="712" font-size="11.5" fill="#222222">• Deterministic Latency Architecture for Real-Time Mobile Tutoring</text>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- CONNECTORS: TIER 2 -> TIER 3 & TIER 4      -->
+  <!-- ========================================== -->
+
+  <!-- T2 -> T3 (Database) -->
+  <path d="M 720 378 L 720 400 L 295 400 L 295 420" fill="none" stroke="#000000" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="420" y="388" width="180" height="24" rx="3" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="510" y="404" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">JPA / Hibernate / HikariCP Pool</text>
+
+  <!-- T2 -> T4 (AI Inference) -->
+  <line x1="1001" y1="378" x2="1001" y2="420" stroke="#000000" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="910" y="388" width="182" height="24" rx="3" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="1001" y="404" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">HTTPS / REST API (&lt; 2.5s)</text>
+</svg>

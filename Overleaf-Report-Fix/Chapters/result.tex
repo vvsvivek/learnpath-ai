@@ -1,0 +1,218 @@
+\chapter{RESULTS AND DISCUSSION}
+
+\section{Overview}
+We tested our formulas, security checks, response times, and Android screens together across real phones and hosted cloud services. These tests covered CGPA phase sizing ($P(C)$), course ranking ($A(u,c)$), subject input filtering, the strict $>60\%$ ($\ge 7/10$) quiz lock, faculty risk scoring, and clean role separation inside the signed \texttt{LearnPath AI} release APK (\texttt{com.mobile}).
+
+\section{Experiment Setup}
+Testing ran across three main setups:
+\begin{enumerate}
+    \item \textbf{Backend JUnit \& MockMvc Suite:} Our Maven test run discovered 127 JUnit 5 checks across the Java 17 / Spring Boot 3 codebase---126 ran and passed while 1 environment-dependent live smoke test stayed skipped. These suites check PBKDF2 passwords, HMAC-SHA256 OTP hashes, 24-hour JWT expiry, faculty access blocks, cascade deletes, quiz ownership, and AI queue limits.
+    \item \textbf{Cloud Hosting Environment:} A single Spring Boot instance on Render (\texttt{https://ai-learning-\allowbreak backend-ztk7.onrender.com}) linked to Supabase PostgreSQL 15, Brevo email OTPs, and Groq Cloud LPU inference (\texttt{openai/gpt-oss-120b}).
+    \item \textbf{Android Mobile Checks:} Static TypeScript verification (\texttt{tsc --noEmit}), 50 Jest unit specs organized into 8 test suites (checking pacing edges, multi-branch course sorting, and role-hidden branding), plus release APK builds (\texttt{app-release.apk}, 70.86 MB) installed on Android 13 and Android 14 devices.
+\end{enumerate}
+
+\section{Experimental Results}
+We captured ten screens from live Android runs to trace the full student and faculty flow end to end without cropped or duplicate views.
+
+\subsection{Welcome Portal and Pre-Login Branding Isolation}
+Launching \textit{LearnPath AI} opens directly onto a simple start screen with a student graphic above \textit{Student Login} and \textit{Faculty Login} buttons and zero college banners visible (Figure \ref{fig:app_welcome_portal}). Tapping \textit{Student Login} brings up open signup and login where outside learners enter any personal email, Google sign-in, or Brevo OTP code (Figure \ref{fig:app_student_login_new}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_welcome_portal.jpg}
+        \caption{{Start Screen Choosing Student or Faculty}}
+        \label{fig:app_welcome_portal}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_student_login_new.jpg}
+        \caption{{Open Student Sign-In and OTP Screen}}
+        \label{fig:app_student_login_new}
+    \end{minipage}
+\end{figure}
+
+\subsection{Student Dashboard and Personalized Affinity Recommendations}
+Once signed in, the learner home card prints their branch, year, and CGPA (Civil Engineering, 3rd Year, CGPA 8.55 here), sits a \texttt{Learn Any Course or Topic} input box right below, and fills the recommended feed via $A(u,c)$ with top-matching Honors and Civil courses (Figures \ref{fig:app_student_dash_new} and \ref{fig:app_recommendations_new}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_student_dash_new.jpg}
+        \caption{{Student Home Feed and Custom Topic Box}}
+        \label{fig:app_student_dash_new}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_recommendations_new.jpg}
+        \caption{{Top Electives Ordered by Affinity Score}}
+        \label{fig:app_recommendations_new}
+    \end{minipage}
+\end{figure}
+
+\subsection{Inline Curriculum Phases and Ten-Question Assessments}
+Adding \textit{Transportation \& Highway Engineering} opens inline roadmap cards starting at Phase 1 (\textit{Fundamentals of Transportation Engineering}, 2--3 hours) while later cards wait behind locked checks (Figure \ref{fig:app_phases_new}). Tapping \textit{Take Phase Quiz} loads ten questions straight from the server without shipping answer flags to the client (Figure \ref{fig:app_quiz_question_new}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_phases_new.jpg}
+        \caption{{Course Phase List Showing Locked Units}}
+        \label{fig:app_phases_new}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_quiz_question_new.jpg}
+        \caption{{Ten-Item Quiz Loaded Without Answer Keys}}
+        \label{fig:app_quiz_question_new}
+    \end{minipage}
+\end{figure}
+
+\subsection{Strict $> 60\%$ Milestone Lock and Contextual AI Tutor}
+In our phone run, scoring 4/10 (40\%) kept Phase 2 locked and showed question explanations alongside the $>60\%$ (at least 7/10) pass rule (Figure \ref{fig:app_quiz_gate_new}). Both 4/10 on the phone and 6/10 in Jest boundary tests stay locked, whereas 7/10 (70\%) opens the next card. Switching to the \textit{AI Tutor} tab attaches verified student details---branch, CGPA (\texttt{8.55 / 10.0}), and current phase---so explanations fit where the student actually stands (Figure \ref{fig:app_ai_tutor_new}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_quiz_gate_new.jpg}
+        \caption{{Quiz Result Keeping Phase Locked Under 7/10}}
+        \label{fig:app_quiz_gate_new}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_ai_tutor_new.jpg}
+        \caption{{AI Tutor Reply Tailored to Student Profile}}
+        \label{fig:app_ai_tutor_new}
+    \end{minipage}
+\end{figure}
+
+\subsection{Faculty Institutional Portal and Compact Cohort Directory}
+Signing in through an approved faculty email is what brings up the \textit{Siddhartha Academy of Higher Education} banner, batch tallies (\textit{Slow Learners}, \textit{Fast Learners}), and buttons for EWS lists and topic heatmaps (Figure \ref{fig:app_faculty_home_new}). Inside the student directory, staff narrow rows with \textit{Search} or \textit{Filters} and tap \textit{View Details} to open full student stats inside a pop-up modal instead of crowding every row (Figure \ref{fig:app_faculty_directory_new}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_faculty_home_new.jpg}
+        \caption{{Faculty Home Screen After College Login}}
+        \label{fig:app_faculty_home_new}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=6.8cm,keepaspectratio]{Chapters/Epics_screenshots/app_faculty_directory_new.jpg}
+        \caption{{Compact Student Rows With Detail Modal Button}}
+        \label{fig:app_faculty_directory_new}
+    \end{minipage}
+\end{figure}
+
+\section{Performance Metrics}
+We logged automated test runs alongside 20 live API timings to verify speed and stability. Tables \ref{tab:automated_summary}--\ref{tab:latency} summarize what our latest checks recorded.
+
+\renewcommand{\arraystretch}{1.20}
+\begin{table}[H]
+\centering
+\caption{Summary of Backend, Jest, and TypeScript Verification}
+\label{tab:automated_summary}
+\small
+\begin{tabular}{|p{3.8cm}|c|c|c|c|p{3.4cm}|}
+\hline
+\textbf{Verification Layer} & \textbf{Discovered} & \textbf{Executed} & \textbf{Passed} & \textbf{Failed} & \textbf{Notes} \\ \hline
+Spring Boot Backend Suites (JUnit 5) & 127 & 126 & 126 & 0 & 1 env-gated smoke test skipped \\ \hline
+Mobile Client Tests (Jest) & 50 & 50 & 50 & 0 & Covers $P(C)$, affinity \& role isolation \\ \hline
+Static Type Checking (\texttt{tsc --noEmit}) & -- & 1 run & Pass & 0 & Zero TypeScript compile errors \\ \hline
+\end{tabular}
+\end{table}
+
+\renewcommand{\arraystretch}{1.20}
+\begin{table}[H]
+\centering
+\caption{Sample Responses Logged From Live Groq LPU Calls}
+\label{tab:ai_audit}
+\small
+\begin{tabular}{|p{0.9cm}|p{4.0cm}|p{2.4cm}|p{1.8cm}|p{4.4cm}|}
+\hline
+\textbf{Run} & \textbf{Prompt Category} & \textbf{Active Model} & \textbf{Status} & \textbf{Observed Output Quality} \\ \hline
+1 & General STEM Mechanics & \texttt{gpt-oss-120b} & HTTP 200 & Structured physics derivation notes. \\ \hline
+2 & DBMS Indexing \& ACID & \texttt{gpt-oss-120b} & HTTP 200 & Accurate B+ Tree and transaction steps. \\ \hline
+3 & Spring Boot Code Synthesis & \texttt{gpt-oss-120b} & HTTP 200 & Compilable REST controller snippet. \\ \hline
+4 & Stack-Trace Debugging & \texttt{gpt-oss-120b} & HTTP 200 & Located null stream filter bug cleanly. \\ \hline
+5 & Multi-Turn Context Pruning & \texttt{gpt-oss-120b} & HTTP 200 & Retained pruned 2-turn conversation state. \\ \hline
+6 & Student Pacing Context & \texttt{gpt-oss-120b} & HTTP 200 & Applied 3rd-year CSE CGPA framing. \\ \hline
+7 & Faculty Rubric Aid & \texttt{gpt-oss-120b} & HTTP 200 & Drafted DBMS lab grading criteria. \\ \hline
+\end{tabular}
+\end{table}
+
+\renewcommand{\arraystretch}{1.20}
+\begin{table}[H]
+\centering
+\caption{Latency Breakdown Over 20 Live Syllabus Calls}
+\label{tab:latency}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Pipeline Stage} & \textbf{Min (ms)} & \textbf{Mean (ms)} & \textbf{Max (ms)} \\ \hline
+JWT Auth \& Domain Filter & 8 & 14 & 28 \\ \hline
+PostgreSQL Query (HikariCP) & 18 & 32 & 65 \\ \hline
+Groq LPU Inference & 1,850 & 2,120 & 2,450 \\ \hline
+JSON Serialization \& Transit & 45 & 70 & 110 \\ \hline
+\textbf{Total End-to-End Response} & \textbf{1,921} & \textbf{2,236} & \textbf{2,653} \\ \hline
+\end{tabular}
+\end{table}
+
+Average total time came out to 2,236 ms (around 2.24 seconds), staying comfortably faster than our 2.5 s target. When we sent burst chats in a row, the first five requests went through normally while the sixth hit HTTP 503 right away and displayed a wait timer inside the phone chat drawer.
+
+\section{Test Cases}
+Table \ref{tab:test_cases} lists the eight core test cases run across app screens and backend routes.
+
+\renewcommand{\arraystretch}{1.20}
+\begin{table}[H]
+\centering
+\caption{Mobile and Backend Functional Verification Matrix}
+\label{tab:test_cases}
+\small
+\begin{tabular}{|p{1.2cm}|p{4.3cm}|p{5.5cm}|p{2.2cm}|}
+\hline
+\textbf{Case} & \textbf{Scenario} & \textbf{Observed Behavior} & \textbf{Result} \\ \hline
+TC-01 & Continuous CGPA Pacing $P(C)$ & CGPAs 9.5, 8.0, 6.2, 4.2 resolve to 3, 4, 5, and 6 phases cleanly; null defaults to 4. & PASS \\ \hline
+TC-02 & Anti-Garbage Input Filter & Rejects \texttt{asdfghjkl}, \texttt{zzzz}, \texttt{123456}; normalizes \texttt{dbms}, \texttt{os}, \texttt{dsa}. & PASS \\ \hline
+TC-03 & Open Student vs. Faculty Auth & Student signup open; unapproved Faculty email rejected (403); college branding faculty-only. & PASS \\ \hline
+TC-04 & Masked Quiz $>60\%$ Gate & 4/10 (40\%, live app) and 6/10 (60\%, boundary check) keep Phase 2 locked; 7/10 (70\%) unlocks \& logs weak topics. & PASS \\ \hline
+TC-05 & Multi-Factor Affinity Score & Honors students rank Honors courses highest while excluding cross-branch/enrolled courses. & PASS \\ \hline
+TC-06 & AI Quota \& Semaphore Guard & 6th call within 60 s triggers sliding-window HTTP 503 with live retry countdown. & PASS \\ \hline
+TC-07 & Weighted EWS Risk Ranking & $S_{\text{EWS}} = 0.40 R_{\text{cgpa}} + 0.35 R_{\text{fail}} + 0.25 R_{\text{prog}}$ sorts high-risk ($\ge 65$) top. & PASS \\ \hline
+TC-08 & Faculty Modal \& Broadcast & Faculty inspects student metrics via modal button and pushes electives to matching batches. & PASS \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Scenario 1: Continuous CGPA Pacing Parity}
+We ran unit tests comparing \texttt{LearningPathService.\allowbreak calculateDynamicPhaseCount} in Java against \texttt{calculateDynamicPhaseCount} in TypeScript at key CGPAs ($9.5 \rightarrow 3$, $8.0 \rightarrow 4$, $6.2 \rightarrow 5$, $4.2 \rightarrow 6$, and $\text{null} \rightarrow 4$), confirming identical numbers on both sides.
+
+\subsection{Scenario 2: Anti-Garbage Validation and Normalization}
+Typing random strings such as \texttt{asdfghjkl}, numbers only, or repeated characters triggered an immediate validation block before spending AI tokens, while acronyms including \texttt{os} and \texttt{dbms} expanded smoothly.
+
+\subsection{Scenario 3: Open Student Onboarding and Faculty Isolation}
+No college name appeared on the start page, student signup, or student profile screens. Only verified \texttt{@siddhartha.ac.in} accounts loaded campus banners after OTP login succeeded.
+
+\subsection{Scenario 4: Masked Quizzes and Strictly $>60\%$ Gate}
+Fetching quiz questions never exposed right answers on the client. Scoring 4/10 during phone testing or 6/10 in backend unit tests left Phase 2 locked and updated \texttt{topic\_performance}, whereas scoring 7/10 unlocked the next phase immediately.
+
+\subsection{Scenario 5: Multi-Factor Course Affinity Ranking}
+For high-CGPA CSE test users, matching Honors electives ranked right at the top of suggestions while courses already enrolled or tagged for other branches dropped out completely.
+
+\subsection{Scenario 6: Concurrency and Per-User Sliding Window Protection}
+Sending six chat queries inside 60 seconds caused \texttt{AiRateLimitTracker} to return HTTP 503 on the sixth request, saving the shared 8,000 TPM Groq free key from rate bans.
+
+\subsection{Scenario 7: Weighted Early Warning System (EWS)}
+Querying faculty analytics returned student lists ordered from highest $S_{\text{EWS}}$ down, tagging \texttt{HIGH\_RISK} ($\ge 65.0$), \texttt{MODERATE\_RISK} ($40.0$--$64.9$), and \texttt{LOW\_RISK} tiers cleanly.
+
+\subsection{Scenario 8: Faculty Modal Inspection and Cohort Broadcast}
+Instructors tapped \textit{View Details} on compact directory rows to read individual scores inside modal dialogs and pushed elective courses cleanly to target branches and semesters.

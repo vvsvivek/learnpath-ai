@@ -1,0 +1,30 @@
+<mxfile host="app.diagrams.net" modified="2026-11-16T05:00:00.000Z" agent="Draw.io" version="24.0.0" type="device">
+  <diagram id="learnpath_er" name="ER Diagram">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b style='font-size:15px;'&gt;Entity-Relationship (ER) Schema &amp;mdash; PostgreSQL Database&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="980" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="t_users" value="&lt;b&gt;users&lt;/b&gt;&lt;hr/&gt;PK | id : BIGSERIAL&lt;br/&gt;UK | email : VARCHAR(120)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| password_hash : VARCHAR(255)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| role : VARCHAR(30)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| full_name : VARCHAR(100)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| is_verified : BOOLEAN&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| created_at : TIMESTAMPTZ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;align=left;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="110" width="240" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="t_profiles" value="&lt;b&gt;student_profiles&lt;/b&gt;&lt;hr/&gt;PK | id : BIGSERIAL&lt;br/&gt;FK | user_id : BIGINT REFERENCES users(id)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| cgpa : NUMERIC(4,2)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| branch : VARCHAR(50)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| current_year : INT&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| semester : INT&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| track_type : VARCHAR(30)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| updated_at : TIMESTAMPTZ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;align=left;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="360" y="110" width="280" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_paths" value="&lt;b&gt;learning_paths&lt;/b&gt;&lt;hr/&gt;PK | id : BIGSERIAL&lt;br/&gt;FK | student_id : BIGINT REFERENCES student_profiles(id)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| course_name : VARCHAR(150)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| track_type : VARCHAR(30)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| syllabus_json : TEXT / JSONB&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| current_phase : INT CHECK (1..4)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| completion_rate : NUMERIC(5,2)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| created_at : TIMESTAMPTZ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;align=left;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="710" y="110" width="310" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="t_rec" value="&lt;b&gt;faculty_recommendations&lt;/b&gt;&lt;hr/&gt;PK | id : BIGSERIAL&lt;br/&gt;FK | faculty_id : BIGINT REFERENCES users(id)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| department : VARCHAR(50)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| target_year : INT&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| target_semester : INT&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| course_name : VARCHAR(150)&lt;br/&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;| broadcast_timestamp : TIMESTAMPTZ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;align=left;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="50" y="340" width="280" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="er1" value="1 : 1 (ON DELETE CASCADE)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" source="t_users" target="t_profiles" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="er2" value="1 : N (ON DELETE CASCADE)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" source="t_profiles" target="t_paths" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="er3" value="1 : N (ON DELETE CASCADE)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" source="t_users" target="t_rec" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,64 @@
+PROPOSED SYSTEM
+
+Proposed System Architecture
+
+Conventional classroom portals distribute identical syllabi across cohorts despite wide differences in individual readiness. LearnPath AI addresses this through continuous analytical pacing, multi-factor affinity recommendations, weighted faculty early warnings, and rate-protected multi-provider LLM inference organized across four cloud and mobile tiers (Figure X).
+
+    - React Native Android Client ( Presents the two-button portal launcher (Student Login / Faculty Login), stores HS256 JWT tokens in AsyncStorage, runs local $P(C)$ pacing and anti-garbage validation in academicData.ts, renders inline study cards, and isolates college branding strictly behind faculty logins.
+    - Spring Boot 3 Middleware (Java 17): Intercepts calls via JwtAuthenticationFilter, computes $P(C)$ dynamic phases and $A(u,c)$ affinity scores in LearningPathService, scores masked quizzes above 60% ($ 7/10$) in QuizController, computes $S_$ in FacultyController, and enforces AI concurrency and rate caps.
+    - Supabase PostgreSQL 15 Storage: Manages normalized user, OTP, course, phase, quiz, and weak-topic tables secured by HikariCP pooling and Row-Level Security across 26 database tables.
+    - Multi-Provider AI Inference Tier ( Dispatches prompts primarily to Groq Cloud (openai/gpt-oss-120b) for low-latency synthesis, failing over cleanly to OpenAI or Gemini providers when configured.
+
+Goal of the Work
+
+Our engineering goal is combining transparent, reproducible mathematical models with real-time generative tutoring on zero-budget academic cloud tiers. Rather than relying on opaque black-box predictors or fixed difficulty buckets, every pacing, recommendation, and faculty intervention decision derives from bounded analytical formulas verified across Java backend and TypeScript client units.
+
+Methodology
+
+Operational logic divides into four modular subsystems handling identity security, analytical syllabus scaling, masked milestone grading plus AI quota protection, and faculty EWS analytics.
+
+Module 1: Role-Separated Authentication and OTP Hardening
+
+On launch, any user can register under Student Login using a personal or campus email address, keeping the platform accessible to outside learners without showing institutional branding. Faculty access restricts registration and sign-in to authorized institutional addresses (@siddhartha.ac.in or allowlisted coordinators). AuthService secures credentials with PBKDF2 hashing and transmits six-digit verification passcodes via Brevo. Rather than storing raw codes, email_otps.otp_code (varchar(128)) saves only keyed HMAC-SHA256 digests (hmac_sha256\$...), compared via constant-time MessageDigest.isEqual before issuing a 24-hour HS256 JWT (Figure X).
+
+Module 2: Continuous CGPA Pacing, Affinity Ranking, and Topic Slicing
+
+LearningPathService replaces rigid conditional tracks with analytical functions mirrored in academicData.ts:
+
+    - Anti-Garbage Subject Validation: Rejects pure digits (\^ d+\$), 5+ consecutive consonant strings, or 4+ repeated characters, while expanding standard acronyms (os, dbms, dsa, aiml, cloud).
+    - Continuous CGPA Pacing Formula: Computes integer phase count $P(C)  \3, 4, 5, 6\$ via
+    
+        P(C) = \!(\!(_0 - _1  (C, 4.0, 10.0)),\; 3,\; 6),  _0 = 7.5,\; _1 = 0.45
+    
+    mapping $C  9.0  3$ (ACCELERATED_HONORS), $7.5$--$8.9  4$ (STANDARD_FAST), $6.0$--$7.4  5$ (REINFORCED_FOUNDATION), and $C < 6.0  56$ (EXTENDED_REMEDIAL). Null or zero CGPAs default cleanly to $7.5  4$ phases.
+    - Monotonic Topic Partitioning: Given $N$ ordered topics and phase count $P$, phase $p  [1, P]$ slices indices strictly via:
+    
+        S_p =  P ,  E_p = \!(N,\; \!(S_p + 1,\;  P ))
+    
+    - Multi-Factor Course Affinity Ranking: Unenrolled catalogue courses rank according to
+    
+        A(u, c) = w_ + w_ + w_ + (55  k_) + ( ( : c)   29)
+    
+    where branch alignment scores $+120$ (or $+90$ for shared 1st-year/ALL), exact year and semester progression scores $+180$, CGPA alignment boosts Honors ($+140$ at $C  8.5$) or Remedial ($+160$ below $7.0$), and cross-branch/year mismatches are rejected at $-100,000$ (Figure X).
+
+Module 3: Strict $> 60%$ Assessments and Multi-Layer Quota Governance
+
+Phase 1 opens at enrollment; subsequent phases unlock only after passing a 10-question assessment stored in quiz_questions with answer keys stripped before mobile delivery. Passing requires percentage = round((score / total) * 100) > 60.0 ($ 7/10$). Incorrect concepts update topic_performance counters (times_tested, times_incorrect) so weak fundamentals stand out cleanly.
+
+Interactive AI Tutor queries run through four layered safeguards inside service/ai/: AiRateLimitTracker prevents concurrent same-user overlap and caps sliding windows at 5 RPM while reading Groq x-ratelimit-* headers; AiConcurrencyLimiter bounds parallel calls with a two-permit fair Semaphore (queueCapacity = 20, 15 s timeout); AiTokenBudgetManager limits history to 2 recent turns (maxHistoryMessageLength = 600), estimates token cost as $ L / 3.8 $, and appends [ACADEMIC CONTEXT] after user prompts to preserve prefix caching; and GroqAiProvider retries HTTP 429 responses using bounded exponential backoff with randomized jitter (Figure X).
+
+Module 4: Weighted Faculty Early Warning System (EWS) and UI Consolidation
+
+Inside FacultyController.getEarlyWarningAnalytics, the backend evaluates every student cohort across three normalized risk terms---CGPA deficit $R_ = (0, (10.0 - C)  10.0)$, quiz failure ratio $R_ = (F / N_)  100.0$ (defaulting cleanly when $N_ = 0$), and progress deficit $R_ = (0, 100.0 - )$---combining them via:
+
+    S_ = \!(_0.1\!(0.40\,R_ + 0.35\,R_ + 0.25\,R_),\; 0.0,\; 100.0)
+
+Scores classify learners into HIGH_RISK ($ 65.0$), MODERATE_RISK ($40.0$--$64.9$), or LOW_RISK ($< 40.0$) alongside OBE CO/PO attainment summaries (PO1--PO5). On mobile, FacultyHomeScreen renders compact paginated rows paired with on-demand View Details modals and elective broadcasts. Tables X and X outline primary schemas and REST routes.
+
+1.20
+
+1.20
+
+Algorithm
+
+Algorithms X--X formalize HMAC OTP verification, continuous analytical pacing, and quota-governed EWS/AI execution.

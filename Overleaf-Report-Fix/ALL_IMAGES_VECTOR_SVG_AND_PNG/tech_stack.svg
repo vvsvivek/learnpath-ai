@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" width="880" height="260" style="background:#FFFFFF; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000"/>
+    </marker>
+    <marker id="arrow-heavy" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <rect x="20" y="15" width="840" height="38" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="440" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="#000000">Figure 1.1: Core Four-Tier Technology Stack of LearnPath AI</text>
+  <text x="440" y="47" text-anchor="middle" font-size="9.5" fill="#333333">React Native Client • Java Spring Boot 3 Cloud Middleware • Supabase PostgreSQL • Groq Cloud LPU</text>
+
+  <!-- Tier 1: Client -->
+  <rect x="20" y="68" width="220" height="175" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="20" y="68" width="220" height="26" fill="#F0F0F0" stroke="#000000" stroke-width="1"/>
+  <text x="130" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">TIER 1: MOBILE CLIENT</text>
+
+  <rect x="32" y="104" width="196" height="58" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="130" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">React Native 0.74</text>
+  <text x="130" y="138" text-anchor="middle" font-size="9" fill="#333333">• TypeScript &amp; Android Runtime</text>
+  <text x="130" y="151" text-anchor="middle" font-size="9" fill="#333333">• 60 FPS Native UI Components</text>
+
+  <rect x="32" y="170" width="196" height="60" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="130" y="188" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">AsyncStorage Cache</text>
+  <text x="130" y="204" text-anchor="middle" font-size="9" fill="#333333">• Encrypted JWT Auth Storage</text>
+  <text x="130" y="217" text-anchor="middle" font-size="9" fill="#333333">• Offline Student Preferences</text>
+
+  <!-- Arrow T1 -> T2 -->
+  <line x1="240" y1="155" x2="310" y2="155" stroke="#000000" stroke-width="1.8" marker-end="url(#arrow-heavy)"/>
+  <rect x="246" y="132" width="58" height="20" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="275" y="142" text-anchor="middle" font-size="7.5" font-weight="700" fill="#000000">HTTPS / REST</text>
+  <text x="275" y="150" text-anchor="middle" font-size="7.5" fill="#333333">Bearer JWT</text>
+
+  <!-- Tier 2: Middleware -->
+  <rect x="310" y="68" width="240" height="175" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="310" y="68" width="240" height="26" fill="#F0F0F0" stroke="#000000" stroke-width="1"/>
+  <text x="430" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">TIER 2: CLOUD MIDDLEWARE</text>
+
+  <rect x="322" y="104" width="216" height="58" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="430" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">Java Spring Boot 3</text>
+  <text x="430" y="138" text-anchor="middle" font-size="9" fill="#333333">• Stateless JWT Authentication</text>
+  <text x="430" y="151" text-anchor="middle" font-size="9" fill="#333333">• Role-Based Access Control (RBAC)</text>
+
+  <rect x="322" y="170" width="216" height="60" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1"/>
+  <text x="430" y="188" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">TokenBucket Rate Limiter</text>
+  <text x="430" y="204" text-anchor="middle" font-size="9" fill="#333333">• 8,000 TPM Budget Guard</text>
+  <text x="430" y="217" text-anchor="middle" font-size="9" fill="#333333">• Adaptive CGPA Syllabus Engine</text>
+
+  <!-- Arrow T2 -> T3 (Top-Right: AI) -->
+  <path d="M 550 125 L 610 125 L 610 105 L 630 105" fill="none" stroke="#000000" stroke-width="1.8" marker-end="url(#arrow-heavy)"/>
+  <rect x="556" y="93" width="68" height="20" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="590" y="103" text-anchor="middle" font-size="7.5" font-weight="700" fill="#000000">HTTP/2 TLS 1.3</text>
+  <text x="590" y="111" text-anchor="middle" font-size="7.5" fill="#333333">&lt;2.5s Latency</text>
+
+  <!-- Arrow T2 -> T4 (Bottom-Right: DB) -->
+  <path d="M 550 185 L 610 185 L 610 205 L 630 205" fill="none" stroke="#000000" stroke-width="1.8" marker-end="url(#arrow-heavy)"/>
+  <rect x="556" y="193" width="68" height="20" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="590" y="203" text-anchor="middle" font-size="7.5" font-weight="700" fill="#000000">JPA / Hibernate</text>
+  <text x="590" y="211" text-anchor="middle" font-size="7.5" fill="#333333">HikariCP Pool</text>
+
+  <!-- Tier 3: AI Inference (Top Right) -->
+  <rect x="630" y="68" width="230" height="82" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="630" y="68" width="230" height="24" fill="#F0F0F0" stroke="#000000" stroke-width="1"/>
+  <text x="745" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">TIER 4: AI INFERENCE CLUSTER</text>
+  <text x="745" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">Groq Cloud (openai/gpt-oss-120b)</text>
+  <text x="745" y="125" text-anchor="middle" font-size="9" fill="#333333">• 4-Phase Syllabus Synthesis &amp; AI Tutoring</text>
+  <text x="745" y="139" text-anchor="middle" font-size="9" fill="#333333">• Ultra-Fast Tensor Hardware (&lt;2.5s Response)</text>
+
+  <!-- Tier 4: Database (Bottom Right) -->
+  <rect x="630" y="161" width="230" height="82" rx="4" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="630" y="161" width="230" height="24" fill="#F0F0F0" stroke="#000000" stroke-width="1"/>
+  <text x="745" y="177" text-anchor="middle" font-size="10.5" font-weight="700" fill="#000000">TIER 3: DATABASE PERSISTENCE</text>
+  <text x="745" y="201" text-anchor="middle" font-size="11" font-weight="700" fill="#000000">PostgreSQL 15 (Supabase Cloud)</text>
+  <text x="745" y="218" text-anchor="middle" font-size="9" fill="#333333">• Users, CGPA Profiles, Learning Paths</text>
+  <text x="745" y="232" text-anchor="middle" font-size="9" fill="#333333">• ACID Storage &amp; Mastery Assessment Logs</text>
+</svg>

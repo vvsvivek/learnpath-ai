@@ -1,0 +1,56 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+package "com.vrsec.backend" {
+
+    package "config" {
+        class SecurityConfig
+        class RateLimiterConfig
+        class CorsConfig
+    }
+
+    package "security" {
+        class JwtAuthenticationFilter
+        class JwtTokenProvider
+        class CustomUserDetailsService
+    }
+
+    package "controllers" {
+        class AuthController
+        class LearningPathController
+        class FacultyCohortController
+        class QuizController
+    }
+
+    package "services" {
+        class AdaptiveSyllabusService
+        class TokenBucketRateLimiter
+        class GroqCloudClient
+        class EmailOtpService
+    }
+
+    package "repositories" {
+        interface UserRepository
+        interface StudentProfileRepository
+        interface LearningPathRepository
+        interface QuizAttemptRepository
+    }
+
+    package "models" {
+        class User
+        class StudentProfile
+        class LearningPath
+        class QuizAttempt
+    }
+}
+
+controllers ..> services
+services ..> repositories
+repositories ..> models
+security ..> config
+controllers ..> security
+@enduml

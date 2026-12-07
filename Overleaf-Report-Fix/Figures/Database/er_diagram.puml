@@ -1,0 +1,69 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 10
+skinparam dpi 300
+hide circle
+
+entity "users" as users {
+    * id : BIGSERIAL <<PK>>
+    --
+    * email : VARCHAR(255) <<UNIQUE>>
+    * password_hash : VARCHAR(255)
+    * role : VARCHAR(50)
+    * is_verified : BOOLEAN
+    * created_at : TIMESTAMP
+}
+
+entity "student_profiles" as profiles {
+    * id : BIGSERIAL <<PK>>
+    --
+    * user_id : BIGINT <<FK>>
+    * full_name : VARCHAR(255)
+    * cgpa : NUMERIC(4,2)
+    * department : VARCHAR(100)
+    * year : INT
+    * semester : INT
+    * track_type : VARCHAR(50)
+}
+
+entity "learning_paths" as paths {
+    * id : BIGSERIAL <<PK>>
+    --
+    * student_id : BIGINT <<FK>>
+    * subject_name : VARCHAR(255)
+    * track_type : VARCHAR(50)
+    * syllabus_json : JSONB
+    * current_phase : INT
+    * completion_rate : NUMERIC(5,2)
+    * created_at : TIMESTAMP
+}
+
+entity "quiz_attempts" as quizzes {
+    * id : BIGSERIAL <<PK>>
+    --
+    * path_id : BIGINT <<FK>>
+    * phase_number : INT
+    * score : INT
+    * total_questions : INT
+    * passed : BOOLEAN
+    * attempted_at : TIMESTAMP
+}
+
+entity "ai_tutor_logs" as logs {
+    * id : BIGSERIAL <<PK>>
+    --
+    * student_id : BIGINT <<FK>>
+    * query_text : TEXT
+    * response_text : TEXT
+    * tokens_used : INT
+    * latency_ms : INT
+    * created_at : TIMESTAMP
+}
+
+users ||--|| profiles : "has profile"
+profiles ||--o{ paths : "generates"
+paths ||--o{ quizzes : "assesses"
+profiles ||--o{ logs : "queries"
+@enduml

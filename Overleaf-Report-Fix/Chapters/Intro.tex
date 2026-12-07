@@ -1,0 +1,71 @@
+\chapter{INTRODUCTION}
+
+\section{Basic Concepts}
+Undergraduate engineering classrooms group students with uneven programming experience under a single weekly syllabus. LearnPath AI replaces uniform handouts with analytical pacing models, real-time tutoring, and instructor warning metrics organized across nine software concepts.
+
+\subsection{React Native Android Client}
+We built the Android app in React Native and TypeScript under package \texttt{com.mobile}. On launch, \textit{GetStartedScreen} shows just two entry buttons---Student Login and Faculty Login---and keeps college names hidden from outside learners until faculty sign in. Tokens and cached course state live locally in \texttt{AsyncStorage}.
+
+\subsection{Java 17 and Spring Boot 3 Backend}
+A single Spring Boot 3 REST server running on Render handles business logic and database calls. Every private API route clears \texttt{JwtAuthenticationFilter} and Spring Security role checks first before reaching auth, syllabus pacing, quiz grading, or faculty endpoints.
+
+\subsection{Supabase PostgreSQL and Schema Governance}
+All permanent records sit inside Supabase PostgreSQL 15 across tables for user accounts, OTP digests, course phases, masked quizzes, weak topics, and approved electives, backed by HikariCP connection pooling and Row-Level Security.
+
+\subsection{Multi-Provider AI Inference Router}
+Inside \texttt{AiProviderRouter}, requests go first to Groq Cloud (\texttt{openai/gpt-oss-120b}) for fast replies, switching to OpenAI or Gemini if keys are set, with \texttt{SubjectCurriculumRegistry} and \texttt{SubjectQuestionBank} ready as reliable local fallbacks.
+
+\subsection{Continuous Dynamic CGPA Pacing Model}
+Instead of rigid slow/medium/fast if-else rules, \texttt{LearningPathService} and the mobile config file both compute phase count with $P(C) = \text{clip}(\text{round}(7.5 - 0.45\,C),\, 3,\, 6)$, giving top scorers ($C \ge 8.9$) 3 compact phases and weaker students 5 or 6 step-by-step phases.
+
+\subsection{PBKDF2, HMAC OTP, and JWT Isolation}
+User passwords are salted and hashed with PBKDF2, and 6-digit Brevo OTP emails save only HMAC-SHA256 digests (\texttt{varchar(128)}) inside \texttt{email\_otps}. Once verified, the server signs a 24-hour HS256 JWT so outside students and \texttt{@siddhartha.ac.in} faculty stay on separate screens.
+
+\subsection{Strict $> 60\%$ Assessment Gates and Weakness Tracking}
+Phase progression enforces server-side grading on masked 10-question quizzes (\texttt{QuizController}). Unlocking phase $p + 1$ requires score $> 60\%$ (minimum 7/10), while incorrect answers record failed concept tags inside \texttt{topic\_performance}.
+
+\subsection{Concurrency, Rate, and Token Budget Guards}
+\texttt{AiConcurrencyLimiter} restricts parallel inference to two Semaphore permits, while \texttt{AiRateLimitTracker} limits per-user bursts to 5 RPM and \texttt{AiTokenBudgetManager} trims history turns to keep Groq prompt prefix caches warm.
+
+\subsection{Faculty Early Warning System (EWS) Analytics}
+Instructors access a decluttered cohort console computing multi-factor risk scores ($0.40 R_{\text{cgpa}} + 0.35 R_{\text{fail}} + 0.25 R_{\text{prog}}$), inspecting compact student rows through button-triggered modal dialogs and assigning electives directly.
+
+\section{Motivation}
+Our work with \textbf{NICE Software \& Hardware Institute} in Vijayawada showed us where regular college LMS sites fall short. Tools like Moodle work well for uploading PDFs, yet they give the same unit count to weak coders and fast learners alike and offer no early warning before exams. Building an Android app that adjusts study pacing by CGPA and surfaces live student risk metrics for teachers became our main goal.
+
+\section{Problem Statement}
+In our discussions and testing, five classroom gaps stood out:
+\begin{enumerate}[label=(\alph*)]
+    \item Giving every student the same four-unit schedule slows down top performers while rushing beginners.
+    \item Hardcoded if-else buckets jump abruptly between CGPA cutoffs instead of scaling study phases smoothly.
+    \item Without a combined view of CGPA, quiz fails, and study progress, teachers spot struggling batches far too late.
+    \item Unchecked chat requests burn through a free 8,000 TPM Groq key within seconds during lab hours.
+    \item Showing one college's name on the very first app screen confuses outside learners using the app.
+\end{enumerate}
+
+\section{Scope}
+We divided the platform into three practical parts:
+\begin{itemize}
+    \item \textbf{Student Screens:} Any student can sign up via email OTP, search validated subjects, read CGPA-sized study cards, pass 7/10 phase quizzes, view matched electives, and ask the AI tutor for help.
+    \item \textbf{Faculty Screens:} Only verified college accounts see \textit{Siddhartha Academy of Higher Education} branding, ranked EWS risk lists, OBE PO1--PO5 tables, pop-up student detail views, and batch course pushes.
+    \item \textbf{Server & Storage:} One Spring Boot REST server, AI routing with fallback registries, Supabase PostgreSQL tables, and JUnit/Jest test suites (Figure \ref{fig:1.1}).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.52\textheight,keepaspectratio]{Chapters/Images/system_architecture.png}
+    \caption{{LearnPath AI Four-Tier Architecture Across Mobile, Backend, and Cloud}}
+    \label{fig:1.1}
+\end{figure}
+
+\section{Objectives}
+Our team worked toward seven concrete targets:
+\begin{enumerate}
+    \item Interview trainees and mentors at NICE Institute to confirm classroom pacing and tracking gaps.
+    \item Write and test the continuous CGPA formula $P(C)$ and topic-slicing rule without brittle if-else chains.
+    \item Build the recommendation score $A(u,c)$ and weighted EWS risk formula $S_{\text{EWS}}$.
+    \item Hide quiz answer keys on the server until submit, unlocking the next phase only above 60\% ($\ge 7/10$) while logging missed concepts.
+    \item Guard Groq calls with Semaphore concurrency slots, 5 RPM user windows, and trimmed chat history.
+    \item Secure logins using PBKDF2 hashes, HMAC-SHA256 OTPs, HS256 JWTs, and faculty-only college banners.
+    \item Verify backend JUnit tests, Jest mobile tests, and live Groq calls before signing the \texttt{LearnPath AI} Android APK.
+\end{enumerate}

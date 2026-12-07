@@ -1,0 +1,15 @@
+\begin{center}
+\Large{\textbf{Abstract}}
+\vspace{4mm}
+\end{center}
+\begin{onehalfspace}
+Students in undergraduate engineering batches often start the same semester with very different coding backgrounds, yet tools like Moodle and Google Classroom hand everyone an identical reading schedule. Faculty teaching large classes usually notice failing students only after internal marks come out, leaving little room for timely help.
+
+Working with \textbf{NICE Software \& Hardware Institute} in Vijayawada, we developed \textbf{LearnPath AI}, a dual-portal Android app connected to one Java 17 Spring Boot 3 server, Supabase PostgreSQL 15 storage, and an AI routing layer (\texttt{AiProviderRouter}) that uses Groq Cloud (\texttt{openai/gpt-oss-120b}) first and falls back to OpenAI or Gemini if needed. Instead of hardcoding slow, medium, and fast tracks, both the server and the TypeScript mobile app calculate how many phases a course needs from a student's CGPA: $P(C) = \text{clip}(\text{round}(7.5 - 0.45\,C),\, 3,\, 6)$, splitting each syllabus across 3 to 6 phases. Course suggestions score unenrolled subjects by branch, year/semester, CGPA, student interest words, and a small per-student tie-breaker. Students unlock the next phase only after scoring strictly above 60\% (7 or more out of 10) on a server-checked quiz.
+
+To help faculty spot struggling learners early, the server calculates a mentor-reviewed risk score ($S_{\text{EWS}} = 0.40 R_{\text{cgpa}} + 0.35 R_{\text{fail}} + 0.25 R_{\text{prog}}$) and departmental CO/PO summaries. Traffic stays inside free 8,000 TPM limits using \texttt{AiConcurrencyLimiter} (2 fair Semaphore slots), \texttt{AiRateLimitTracker} (5 requests/min per user), and \texttt{AiTokenBudgetManager}. Logins use 120,000-iteration PBKDF2 passwords, HMAC-SHA256 email OTP verification, and 24-hour HS256 JWTs, keeping student signup open while showing college branding only to logged-in faculty. Of 127 backend JUnit tests, 126 ran and passed (1 live smoke test skipped), alongside 50 passing Jest mobile tests and live Groq checks.
+\end{onehalfspace}
+\vspace{4mm}
+\begin{onehalfspace}
+\noindent\textbf{Keywords:} Dynamic CGPA Pacing, Early Warning System, Multi-Factor Course Affinity, React Native, Spring Boot, Email OTP HMAC, AI Concurrency Governance.
+\end{onehalfspace}

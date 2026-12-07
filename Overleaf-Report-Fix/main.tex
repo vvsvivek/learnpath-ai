@@ -1,0 +1,101 @@
+\documentclass[12pt]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage{subfig}
+\usepackage{setspace}
+
+\title{LEARNPATH: AI-POWERED PERSONALIZED LEARNING PATH GENERATOR}
+\author{Batch No: 19 (Varanasi Vivek, K. Venkata Tintu, R. Samvidh)}
+\date{Academic Year 2026 -- 2027}
+
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\usepackage[a4paper,top=25mm,bottom=25mm,left=25mm,right=20mm]{geometry}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{titlesec}
+\usepackage{cite}
+
+% Table of Contents, List of Figures, List of Tables formatting
+\usepackage{tocloft}
+\renewcommand{\cfttoctitlefont}{\hspace*{\fill}\Large\bfseries}
+\renewcommand{\cftaftertoctitle}{\hspace*{\fill}}
+\renewcommand{\cftlottitlefont}{\hspace*{\fill}\Large\bfseries}
+\renewcommand{\cftafterlottitle}{\hspace*{\fill}}
+\renewcommand{\cftloftitlefont}{\hspace*{\fill}\Large\bfseries}
+\renewcommand{\cftafterloftitle}{\hspace*{\fill}}
+
+% Chapter Heading style
+\usepackage{sectsty}
+\titleformat{\chapter}[display]
+{\normalfont\LARGE\bfseries\centering}{\chaptertitlename\ \thechapter }{10pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{-15pt}{22pt}
+\chapternumberfont{\Large}
+\chaptertitlefont{\Large}
+
+\renewcommand{\contentsname}{Table of Contents}
+\renewcommand{\bibname}{REFERENCES}
+
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue,urlcolor=blue,bookmarksnumbered=true]{hyperref}
+
+\setlength{\emergencystretch}{3em}
+
+\pagenumbering{roman}
+\onehalfspacing
+
+\begin{document}
+
+\input{Header/titlepage}
+\newpage
+
+\input{Header/certificate}
+\input{Header/declaration}
+\newpage
+\input{Header/ackment}
+\newpage
+
+\setlength{\cftbeforetoctitleskip}{-0.4em}
+\setcounter{tocdepth}{2}
+
+\tableofcontents
+\newpage
+\setlength{\cftbeforeloftitleskip}{-0.4em}
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+\input{Header/abstract}
+\newpage
+
+%------------------------------------------------------------------
+% START CHAPTER CONTENTS
+%------------------------------------------------------------------
+
+\pagenumbering{arabic}
+
+\input{Chapters/Intro}
+\input{Chapters/Literature review}
+\input{Chapters/designthinking}
+\input{Chapters/analysis}
+\input{Chapters/softwaredesign}
+\input{Chapters/Proposedsystem}
+\input{Chapters/result}
+\input{Chapters/Conclusion}
+
+\input{Chapters/References}
+\input{Chapters/APPENDICES}
+
+\end{document}

@@ -1,0 +1,75 @@
+INTRODUCTION
+
+Basic Concepts
+
+Undergraduate engineering classrooms group students with uneven programming experience under a single weekly syllabus. LearnPath AI replaces uniform handouts with analytical pacing models, real-time tutoring, and instructor warning metrics organized across nine software concepts.
+
+React Native Android Client
+
+The mobile application is written in React Native and TypeScript under Android package com.mobile. Launching the app renders a dual-portal welcome interface (GetStartedScreen) with Student Login and Faculty Login entry buttons, keeping internal college branding hidden from public users until faculty sign in. Session JWTs and academic state persist locally inside AsyncStorage.
+
+Java 17 and Spring Boot 3 Backend
+
+Server logic runs inside a Spring Boot 3 REST microservice hosted on Render Cloud. Protected routes pass through JwtAuthenticationFilter and Spring Security role checks before invoking authentication, adaptive path generation, quiz grading, or faculty analytics endpoints.
+
+Supabase PostgreSQL and Schema Governance
+
+Application entities reside in PostgreSQL 15 on Supabase across normalized tables (users, email_otps, courses, course_phases, quiz_questions, quiz_attempts, topic_performance, approved_courses) protected by HikariCP pooling and Row-Level Security policies.
+
+Multi-Provider AI Inference Router
+
+AiProviderRouter prioritizes Groq Cloud (openai/gpt-oss-120b) for sub-3-second synthesis, failing over automatically to OpenAI or Gemini providers when configured, backed cleanly by SubjectCurriculumRegistry and SubjectQuestionBank.
+
+Continuous Dynamic CGPA Pacing Model
+
+Instead of static three-bucket rules, both LearningPathService and the mobile configuration compute phase count directly as $P(C) = ((7.5 - 0.45\,C),\, 3,\, 6)$, pacing high performers ($C  9.0$) onto 3 intensive phases and lower-CGPA learners onto 5--6 scaffolded phases.
+
+PBKDF2, HMAC OTP, and JWT Isolation
+
+Account passwords use PBKDF2 hashing, while transactional verification emails via Brevo store only keyed HMAC-SHA256 digests (varchar(128)) inside email_otps. Verified requests receive 24-hour HS256 JWT tokens separating open student access from @siddhartha.ac.in faculty workflows.
+
+Strict $> 60%$ Assessment Gates and Weakness Tracking
+
+Phase progression enforces server-side grading on masked 10-question quizzes (QuizController). Unlocking phase $p + 1$ requires score $> 60%$ (minimum 7/10), while incorrect answers record failed concept tags inside topic_performance.
+
+Concurrency, Rate, and Token Budget Guards
+
+AiConcurrencyLimiter caps upstream parallel execution to two fair Semaphore permits, AiRateLimitTracker bounds per-user sliding windows to 5 RPM, and AiTokenBudgetManager prunes history turns to maximize Groq prompt prefix cache hits.
+
+Faculty Early Warning System (EWS) Analytics
+
+Instructors access a decluttered cohort console computing multi-factor risk scores ($0.40 R_ + 0.35 R_ + 0.25 R_$), inspecting compact student rows through button-triggered modal dialogs and assigning electives directly.
+
+Motivation
+
+Collaborating with NICE Software & Hardware Institute in Vijayawada highlighted practical gaps in conventional Learning Management Systems. Portals such as Moodle act as file repositories for lecture PDFs without scaling module granularity for struggling coders, nor warning teachers until internal exams conclude. Providing adaptive mobile roadmaps alongside proactive faculty risk scores motivated our engineering design.
+
+Problem Statement
+
+Collegiate engineering delivery encounters five recurring problems:
+
+    - Fixed four-unit classroom pacing leaves weaker students behind while under-challenging top scorers.
+    - Ad-hoc if-else difficulty rules fail to scale topic partition density smoothly across varying CGPAs.
+    - Instructors spot failing students weeks too late without weighted risk indicators combining GPA, quiz failures, and pacing.
+    - Unbounded LLM chat calls quickly exhaust free-tier 8,000 TPM quotas unless concurrency, sliding windows, and token budgets govern dispatch.
+    - Displaying college branding on open launch screens confuses external users accessing the mobile portal.
+
+Scope
+
+Platform capabilities span three operational domains:
+
+    - Student Client: Open email signup, OTP verification, anti-garbage validated subject search, continuous CGPA-paced study cards, 7/10 milestone quizzes, personalized affinity course feeds, and AI debugging chat.
+    - Faculty Console: Institutional authentication unlocking Siddhartha Academy of Higher Education headers, weighted EWS risk classification, OBE PO1--PO5 attainment summaries, modal student inspection, and cohort course pushes.
+    - Backend Services: Spring Boot REST controllers, multi-provider AI routing, PostgreSQL persistence, and automated regression suites (Figure X).
+
+Objectives
+
+Seven technical deliverables anchored the project lifecycle:
+
+    - Conduct Design Thinking interviews at NICE Institute to verify classroom pacing and faculty oversight bottlenecks.
+    - Implement the continuous analytical CGPA pacing function $P(C)$ and analytical topic-partitioning formula without rigid branching.
+    - Formulate multi-factor recommendation affinity scoring ($A(u,c)$) and faculty EWS weighted risk scoring ($S_$).
+    - Enforce server-masked 10-question quizzes unlocking subsequent phases strictly above 60% ($ 7/10$) with topic_performance logging.
+    - Engineer AiProviderRouter, AiConcurrencyLimiter, AiRateLimitTracker, and AiTokenBudgetManager to operate within free-tier quotas.
+    - Harden identity storage using PBKDF2, HMAC-SHA256 OTP digests, HS256 JWTs, and faculty-only institutional branding.
+    - Package the branded Android release APK (LearnPath AI) after passing JUnit, Jest, and live inference audits.

@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+start
+
+:Student Requests Course Roadmap;
+:Read Verified CGPA from Student Profile;
+
+if (CGPA >= 8.0?) then (yes)
+    :Assign HONORS Track;
+    :Include Advanced Industry System Modules;
+elseif (CGPA >= 6.5?) then (yes)
+    :Assign CORE Track;
+    :Balance Foundations with Applied Labs;
+else (no)
+    :Assign REMEDIAL Track;
+    :Inject Prerequisite Remediation Modules;
+endif
+
+:Check TokenBucket Rate Limiter (8,000 TPM);
+
+if (Tokens Available in Current Window?) then (yes)
+    :Deduct Token Budget;
+    :Dispatch Prompt to Groq LPU Cluster;
+    :Synthesize 4-Phase Structured Roadmap;
+    :Enforce Strict JSON Schema Output;
+    :Persist Roadmap to PostgreSQL on Supabase;
+    :Render Interactive Phase Cards on Mobile UI;
+else (no)
+    :Queue Request or Apply Exponential Backoff;
+    :Notify User of High System Traffic;
+endif
+
+stop
+@enduml

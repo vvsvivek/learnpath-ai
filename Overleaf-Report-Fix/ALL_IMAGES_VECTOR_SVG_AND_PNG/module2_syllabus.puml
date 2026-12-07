@@ -1,0 +1,32 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+start
+
+:Student Selects or Searches Technical Subject;
+:Retrieve Verified CGPA from Supabase Database;
+
+if (CGPA >= 8.0) then (Honors Track)
+    :Set Depth = Advanced Enterprise Systems;
+    :Inject System Design & Concurrency Topics;
+elseif (CGPA >= 6.5) then (Core Track)
+    :Set Depth = Industry Standard Concepts;
+    :Balance Foundations with Practical Labs;
+else (Remedial Track)
+    :Set Depth = Foundational Remediation;
+    :Inject Prerequisites & Step-by-Step Milestones;
+endif
+
+:Acquire Permit from TokenBucket Rate Limiter;
+:Submit Prompt to Groq LPU (openai/gpt-oss-120b);
+:Validate Strict JSON Schema Output;
+:Decompose Curriculum into 4 Sequential Phases;
+:Persist JSON Tree in PostgreSQL Table;
+:Render Expandable Interactive Roadmap on Mobile UI;
+
+stop
+@enduml

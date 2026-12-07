@@ -1,0 +1,39 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+left to right direction
+
+actor "Student" as S
+actor "Faculty Member" as F
+actor "Groq AI Engine" as AI
+
+rectangle "LearnPath AI System Boundary" {
+    usecase "Register & Verify OTP" as UC1
+    usecase "Configure CGPA Profile" as UC2
+    usecase "Generate Personalized Syllabus" as UC3
+    usecase "Interact with Contextual AI Tutor" as UC4
+    usecase "Complete Phase Mastery Quiz" as UC5
+    usecase "Manage Department Cohorts" as UC6
+    usecase "Inspect Learning Analytics" as UC7
+    usecase "Push Curriculum Recommendations" as UC8
+    usecase "Enforce TokenBucket Rate Limits" as UC9
+}
+
+S --> UC1
+S --> UC2
+S --> UC3
+S --> UC4
+S --> UC5
+
+F --> UC1
+F --> UC6
+F --> UC7
+F --> UC8
+
+UC3 ..> UC9 : <<include>>
+UC4 ..> UC9 : <<include>>
+UC9 --> AI : <<executes>>
+@enduml

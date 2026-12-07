@@ -1,0 +1,38 @@
+<mxfile host="app.diagrams.net" modified="2026-11-16T05:00:00.000Z" agent="Draw.io" version="24.0.0" type="device">
+  <diagram id="learnpath_usecase" name="Use Case Diagram">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b style='font-size:15px;'&gt;UML Use-Case Diagram &amp;mdash; LearnPath AI Platform&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="880" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="boundary" value="" style="rounded=1;whiteSpace=wrap;html=1;arcSize=3;fillColor=#FAFAFA;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="220" y="95" width="520" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="b_label" value="&lt;b&gt;LearnPath AI System Boundary&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;" vertex="1" parent="1"><mxGeometry x="380" y="102" width="200" height="20" as="geometry"/></mxCell>
+        <mxCell id="act_student" value="Student&lt;br&gt;(@vrsec.ac.in)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="70" y="160" width="40" height="70" as="geometry"/></mxCell>
+        <mxCell id="act_faculty" value="Faculty&lt;br&gt;(@siddhartha.ac.in)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="70" y="420" width="40" height="70" as="geometry"/></mxCell>
+        <mxCell id="act_groq" value="Groq Cloud LPU&lt;br&gt;(AI Inference Engine)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="830" y="270" width="40" height="70" as="geometry"/></mxCell>
+        <mxCell id="uc1" value="Authenticate via Email OTP" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="135" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc2" value="Generate Adaptive Syllabus" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="210" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc3" value="Interact with AI Tutor" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="285" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc4" value="Take Phase Milestone Quiz" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="360" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc5" value="View Cohort Progress Analytics" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="445" width="190" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc6" value="Broadcast Recommended Courses" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;" vertex="1" parent="1"><mxGeometry x="280" y="525" width="210" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_token" value="Regulate Token Bucket (8k TPM)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#000000;strokeWidth=1.2;dashed=1;" vertex="1" parent="1"><mxGeometry x="520" y="245" width="200" height="50" as="geometry"/></mxCell>
+        <mxCell id="ucl1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_student" target="uc1" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_student" target="uc2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_student" target="uc3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_student" target="uc4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_faculty" target="uc5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="act_faculty" target="uc6" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="uc2" target="act_groq" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;" edge="1" source="uc3" target="act_groq" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ucl9" value="&amp;laquo;include&amp;raquo;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;dashed=1;" edge="1" source="uc2" target="uc_token" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

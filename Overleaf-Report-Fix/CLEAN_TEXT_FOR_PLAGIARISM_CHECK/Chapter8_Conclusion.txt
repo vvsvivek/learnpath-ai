@@ -1,0 +1,16 @@
+CONCLUSION AND FUTURE WORK
+
+Conclusion
+
+Work on LearnPath AI established that mathematically grounded curriculum pacing, risk monitoring, and generative AI tutoring can run reliably on standard Android phones and free-tier cloud servers. Partnering with NICE Software & Hardware Institute in Vijayawada guided an iterative redesign replacing rigid tracking rules with transparent, reproducible equations coded across Java 17 Spring Boot 3 microservices and React Native TypeScript views.
+
+Our platform scales phase count dynamically via the continuous pacing equation $P(C) = ((7.5 - 0.45\,C),\, 3,\, 6)$, partitioning subject topics monotonically through analytical bounds $S_p..E_p$. Course suggestions rank unenrolled electives using weighted affinity scoring ($A(u,c)$), while server-graded 10-item quizzes require strictly above 60% ($ 7/10$) accuracy and log weak concepts inside topic_performance. On the oversight tier, instructors evaluate weighted Early Warning risk profiles ($S_ = 0.40 R_ + 0.35 R_ + 0.25 R_$) behind button-triggered detail modals. Meanwhile, PBKDF2 password hashing, HMAC-SHA256 email OTP digests, open student registration, faculty-restricted institutional views, and multi-layer quota controls (AiProviderRouter, AiConcurrencyLimiter, AiRateLimitTracker, and AiTokenBudgetManager) validated cleanly across 126 backend JUnit tests, 50 mobile Jest tests, and live Groq LPU inference runs averaging 2.24 seconds.
+
+Future Work
+
+Current operational boundaries point to four practical enhancements:
+
+    - Topic-Level Adaptive Pacing Feedback: Adjusting $P(C)$ and topic weights dynamically during an ongoing semester by feeding per-topic error rates from topic_performance directly back into subsequent module weights.
+    - Offline Small Language Models (SLMs): Deploying quantized 1B--2B on-device models via ONNX Runtime so students inside low-connectivity basement laboratories can resolve basic syntax queries offline.
+    - Direct Campus LMS Integration (LTI 1.3): Implementing IMS Global LTI hooks to exchange course rosters and EWS intervention alerts directly with existing Moodle or Canvas deployments.
+    - Lab Diagram OCR Assistance: Integrating on-device text and circuit/flowchart capture inside the AI Tutor chat drawer for instant debugging on handwritten lab work.

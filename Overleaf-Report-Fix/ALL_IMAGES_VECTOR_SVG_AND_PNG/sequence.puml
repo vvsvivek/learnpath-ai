@@ -1,0 +1,47 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 10
+skinparam dpi 300
+
+actor "Student" as S
+participant "Spring Security JwtFilter" as SEC
+participant "LearningPath Service" as LPS
+participant "TokenBucket RateLimiter" as TB
+participant "GroqCloudClient (HTTP/2)" as GC
+database "Supabase PostgreSQL 15" as DB
+
+S -> SEC: POST /api/courses/generate {subject} (Bearer JWT)
+activate SEC
+SEC -> SEC: Validate HMAC-SHA256 Token
+SEC -> LPS: dispatch(studentId, subject)
+deactivate SEC
+activate LPS
+
+LPS -> DB: findStudentProfile(studentId)
+activate DB
+DB --> LPS: Profile (CGPA=8.55, Dept=CSE)
+deactivate DB
+
+LPS -> LPS: Evaluate CGPA: 8.55 >= 8.0 (Track = HONORS)
+
+LPS -> TB: acquirePermit(estimatedTokens=1500)
+activate TB
+TB -> TB: Check Token Bucket (Refill Rate = 8,000 TPM)
+TB --> LPS: Permit Granted (Remaining = 6500)
+deactivate TB
+
+LPS -> GC: POST /chat/completions (Strict JSON Schema)
+activate GC
+GC --> LPS: 200 OK: 4-Phase Syllabus JSON (<2.5s)
+deactivate GC
+
+LPS -> DB: saveLearningPath(studentId, syllabusJson)
+activate DB
+DB --> LPS: Path Persisted (ID=1042)
+deactivate DB
+
+LPS --> S: 200 OK: Render 4-Phase Syllabus
+deactivate LPS
+@enduml

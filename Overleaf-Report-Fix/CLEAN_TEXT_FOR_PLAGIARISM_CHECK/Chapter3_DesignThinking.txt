@@ -1,0 +1,75 @@
+DESIGN THINKING
+
+Problem Statement
+
+Undergraduate engineering lectures follow one shared weekly calendar even though learners enter classrooms with uneven coding preparation. Students carrying below a 6.0 CGPA struggle when instructors rush past foundational loops, pointers, or SQL joins, whereas high scorers above 9.0 grow restless repeating elementary syntax. Meanwhile, faculty managing 70 to 80 learners across sections lack quantitative visibility into quiz failures and incomplete pacing until midterms end. Working with NICE Software & Hardware Institute in Vijayawada under Mr. T. Naga Naresh, we applied Stanford's five-stage Design Thinking cycle to refine LearnPath AI's mathematical pacing, risk metrics, and mobile workflows.
+
+Primary Research
+
+Our team ran open group conversations and individual interviews with programming trainees, B.Tech undergraduates, and lab instructors at NICE Institute around four focus questions:
+
+    - When during the semester do core coding classes outpace your prerequisite preparation?
+    - What signals help teachers spot struggling batches prior to internal exam grading?
+    - Why do students stall on programming assignments while studying away from college at night?
+    - Does scaling module count to individual comfort alongside mandatory 7/10 checkpoints help maintain steady momentum?
+
+Four consistent findings shaped our architectural redesign:
+
+    - Pacing Mismatch Across CGPA Spectrum: Weak coders needed smaller, granular 5--6 phase increments, whereas elite learners preferred compact 3-phase honors sprints without repetitive review.
+    - Need for Interpretable Risk Signals: Faculty asked for a transparent score blending CGPA deficit, failed quiz frequency, and incomplete progress rather than unexplained alert badges.
+    - Strict Mastery Verification: Both trainers and students favored hiding quiz answers server-side until submission and requiring strictly above 60% ($ 7/10$) to unlock the next card.
+    - After-Hours Debugging Delays: Late-night coding blockers dropped once trainees could query contextual AI hints inside each course phase.
+
+Table X captures the two primary personas distilled from field interviews.
+
+1.22
+
+Secondary Research
+
+Alongside local interviews, we examined campus LMS deployments and recent peer-reviewed research . Standard portals such as Moodle track deadlines reliably yet keep module length identical for every learner. Sequential log models  depend on clickstream volume that autonomous colleges rarely capture, while Hooshyar and Yang  proved SHAP and LIME attributions frequently clash on sparse educational records. Studies of ChatGPT in coding labs  confirmed student demand for instant code diagnostics tempered by faculty concern over unassessed copying. Replacing black-box predictions with explicit continuous equations and server-graded quizzes resolved those gaps cleanly.
+
+Ideation Phase
+
+Team workshops framed four How-Might-We engineering targets:
+
+    - HMW 1: Scale phase granularity continuously with verified CGPA instead of brittle conditional branches.
+    - HMW 2: Partition any subject topic list cleanly across dynamic phase counts with zero off-by-one gaps.
+    - HMW 3: Quantify student academic jeopardy transparently for faculty while keeping institutional details hidden from outside students.
+    - HMW 4: Preserve prompt prefix caching and limit concurrency under free-tier 8,000 TPM cloud budgets.
+
+For continuous curriculum pacing across CGPA $C  [4.0, 10.0]$, ideation yielded:
+
+    P(C) = \!((7.5 - 0.45  (C, 4.0, 10.0)),\, 3,\, 6)
+
+producing 3 phases (ACCELERATED_HONORS) for $C  9.0$, 4 phases (STANDARD_FAST) for $7.5$--$8.9$, 5 phases (REINFORCED_FOUNDATION) for $6.0$--$7.4$, and 5--6 phases (EXTENDED_REMEDIAL) below $6.0$. Topic index slicing distributes $N$ concepts monotonically via $S_p =  (p - 1) N / P $ and $E_p = (N, (S_p + 1,  p N / P ))$.
+
+Solution and Prototype Phase
+
+Wireframing stripped clutter from launch and study workflows. Opening the client renders a single animated student illustration above Student Login and Faculty Login buttons. Student registration welcomes any valid email without institutional text, while faculty views unlock Siddhartha Academy of Higher Education headers and EWS risk cards after login. Backend REST endpoints formalized affinity scoring, masked quiz delivery, multi-provider AI routing, and faculty intervention broadcasts.
+
+Prototyping
+
+Engineering proceeded across three verified prototype tiers:
+
+    - Security and PostgreSQL Tier: Supabase relational schemas (users, email_otps, courses, course_phases, quiz_questions, quiz_attempts, topic_performance), PBKDF2 password hashing, HMAC-SHA256 OTP digests, and 24-hour HS256 JWT filtering.
+    - Mathematical and AI Engine Tier: LearningPathService implementing $P(C)$ pacing, $A(u,c)$ course affinity ranking, and anti-garbage subject validation alongside AiProviderRouter, AiConcurrencyLimiter, AiRateLimitTracker, and AiTokenBudgetManager.
+    - Mobile Client Tier: React Native TypeScript views mirroring $P(C)$ and $S_p..E_p$ formulas locally inside academicData.ts, paired with inline phase study cards and modal faculty detail drawers.
+
+Final Solution
+
+Iterative testing with trainees and guide Mr. N. Sunny drove five impactful design upgrades:
+
+    - Replaced rigid 4-phase roadmaps and walking-avatar overlays with inline study cards sized dynamically to $P(C)$ (3 to 6 phases).
+    - Added weighted Faculty Early Warning risk profiles ($0.40 R_ + 0.35 R_ + 0.25 R_$) sorted highest-risk first behind button-triggered student detail modals.
+    - Introduced TopicPerformance tracking plus anti-garbage regex filtering rejecting keyboard smashes (asdfghjkl) and pure digits.
+    - Switched quiz unlocking from 60% inclusive to strictly $> 60%$ ($ 7/10$) with server-masked answers prior to submission.
+    - Configured custom LearnPath AI Android launcher icons and confined college branding strictly to logged-in faculty routes.
+
+Challenges
+
+Four implementation hurdles tested reliability prior to deployment:
+
+    - Frontend/Backend Formula Parity: Keeping TypeScript (academicData.ts) and Java (LearningPathService) pacing outputs identical required unit test verification across boundary CGPAs (4.2, 6.0, 7.5, 9.5, and null defaults).
+    - Prompt Prefix Caching Under Quota Caps: Placing dynamic [ACADEMIC CONTEXT] inside system messages invalidated Groq prefix caches; appending context to the trailing user message inside AiTokenBudgetManager preserved cache hits.
+    - Cryptographic OTP Upgrade: Widening production email_otps.otp_code from varchar(10) to varchar(128) for HMAC-SHA256 digests demanded an additive migration paired with fail-closed secret checks.
+    - Faculty UI Scalability: Rendering large cohorts inline cluttered smaller phones until moved into compact paginated rows with on-demand View Details modals.

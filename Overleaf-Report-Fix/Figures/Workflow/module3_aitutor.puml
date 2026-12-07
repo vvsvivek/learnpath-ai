@@ -1,0 +1,29 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+start
+
+:Student Enters Query in AI Tutor Chat Drawer;
+:Capture Active Course, Phase, & Topic Context;
+:Construct Grounded Prompt with Learning Context;
+
+:Evaluate TokenBucket Rate Limiter (8,000 TPM Budget);
+
+if (Bucket Capacity Available?) then (yes)
+    :Deduct Token Estimation from Bucket;
+    :Dispatch Request via HTTP/2 to Groq Cloud;
+    :Groq LPU Accelerates openai/gpt-oss-120b;
+    :Receive Response in Sub-2.5 Seconds;
+    :Persist Conversation in ai_tutor_logs;
+    :Render Formatted Markdown & Code Snippets in Chat;
+else (no)
+    :Throttle Request with Exponential Backoff;
+    :Alert Student: "Rate limit reached. Retrying shortly...";
+endif
+
+stop
+@enduml

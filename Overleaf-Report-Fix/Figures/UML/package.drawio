@@ -1,0 +1,24 @@
+<mxfile host="app.diagrams.net" modified="2026-11-16T05:00:00.000Z" agent="Draw.io" version="24.0.0" type="device">
+  <diagram id="learnpath_package" name="Package Diagram">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b style='font-size:15px;'&gt;UML Package Diagram &amp;mdash; Backend Architecture Packages&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="880" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg_auth" value="com.vrsec.auth&lt;br/&gt;(JwtFilter, SecurityConfig)" style="shape=folder;fontStyle=1;tabWidth=110;tabHeight=24;tabPosition=left;html=1;boundedLbl=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="50" y="110" width="220" height="90" as="geometry"/></mxCell>
+        <mxCell id="pkg_ctrl" value="com.vrsec.controller&lt;br/&gt;(CourseController, AuthController)" style="shape=folder;fontStyle=1;tabWidth=130;tabHeight=24;tabPosition=left;html=1;boundedLbl=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="340" y="110" width="240" height="90" as="geometry"/></mxCell>
+        <mxCell id="pkg_srv" value="com.vrsec.service&lt;br/&gt;(LearningPathService, RateLimiter)" style="shape=folder;fontStyle=1;tabWidth=120;tabHeight=24;tabPosition=left;html=1;boundedLbl=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="340" y="250" width="240" height="90" as="geometry"/></mxCell>
+        <mxCell id="pkg_repo" value="com.vrsec.repository&lt;br/&gt;(UserRepository, CourseRepository)" style="shape=folder;fontStyle=1;tabWidth=130;tabHeight=24;tabPosition=left;html=1;boundedLbl=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="650" y="250" width="240" height="90" as="geometry"/></mxCell>
+        <mxCell id="pkg_model" value="com.vrsec.model&lt;br/&gt;(User, StudentProfile, LearningPath)" style="shape=folder;fontStyle=1;tabWidth=120;tabHeight=24;tabPosition=left;html=1;boundedLbl=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="650" y="110" width="240" height="90" as="geometry"/></mxCell>
+        <mxCell id="pk1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;dashed=1;" edge="1" source="pkg_ctrl" target="pkg_srv" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pk2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;dashed=1;" edge="1" source="pkg_srv" target="pkg_repo" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pk3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;dashed=1;" edge="1" source="pkg_repo" target="pkg_model" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pk4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;dashed=1;" edge="1" source="pkg_auth" target="pkg_ctrl" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

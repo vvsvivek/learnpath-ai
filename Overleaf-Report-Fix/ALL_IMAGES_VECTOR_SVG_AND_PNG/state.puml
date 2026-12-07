@@ -1,0 +1,28 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 300
+
+[*] --> UNREGISTERED
+
+UNREGISTERED --> VERIFYING_OTP : Enter Institutional Email
+VERIFYING_OTP --> UNREGISTERED : Invalid OTP (Max 3 Attempts)
+VERIFYING_OTP --> AUTHENTICATED : OTP Verified (JWT Issued)
+
+AUTHENTICATED --> PROFILE_CONFIGURED : Submit CGPA & Department
+
+state PROFILE_CONFIGURED {
+    [*] --> SYLLABUS_SYNTHESIS
+    SYLLABUS_SYNTHESIS --> PHASE_ACTIVE : 4-Phase Roadmap Created
+    PHASE_ACTIVE --> AI_TUTORING : Query Raised
+    AI_TUTORING --> PHASE_ACTIVE : Tutor Response Received
+    PHASE_ACTIVE --> QUIZ_IN_PROGRESS : Attempt Phase Quiz
+    QUIZ_IN_PROGRESS --> PHASE_ACTIVE : Score < 70% (Remediate)
+    QUIZ_IN_PROGRESS --> PHASE_UNLOCKED : Score >= 70% (Advance)
+    PHASE_UNLOCKED --> COURSE_COMPLETED : Phase 4 Passed
+}
+
+COURSE_COMPLETED --> [*]
+@enduml
